@@ -336,9 +336,10 @@ function buildWorld1(): WorldDefinition {
   addBeatCue(beatTime(20), 'switch', 72);
   addSpikeDown(xAtTime(beatTime(21)) + 90, 72, 48, 64);
 
-  // Beat 25 (11.98s -> x=5630): elevated root bridge & first telegraphed falling rock
+  // Beat 25 (11.98s -> x=5630): elevated root bridge, ambient collapse pebble & first telegraphed falling rock
   addBeatCue(beatTime(25), 'jump');
   addPlat(xAtTime(beatTime(25)) + 95, 515, 440, 18, 'permeable', 'root_bridge');
+  addRock(4850, 620, 44, 42, 320, false, 0.85, 0.45);
   addProp('cavern_arch', 5750, 72, 300, 548, 'far');
   addRock(xAtTime(beatTime(29)), 620, 62, 58, 340, true, 1.0);
   addSpikeUp(xAtTime(beatTime(32)));
@@ -383,8 +384,8 @@ function buildWorld1(): WorldDefinition {
   addBeatCue(beatTime(41), 'switch');
   addSpikeDown(xAtTime(beatTime(43)) + 60, 72, 48, 64);
 
-  // Chasm 1 (9400..9710): Permeable crystal bridge + ceiling switch
-  addBeatCue(beatTime(45), 'jump');
+  // Chasm 1 (9400..9710): Permeable crystal bridge + ceiling switch (cue ahead of takeoff)
+  addBeatCue(beatTime(43), 'jump');
   addPlat(9340, 510, 420, 18, 'permeable', 'crystal_ledge');
   addSpikeDown(9530, 72, 48, 60);
 
@@ -396,6 +397,11 @@ function buildWorld1(): WorldDefinition {
   addBeatCue(beatTime(53), 'drop', 410);
   addSpikeUp(11120);
 
+  // Dual-tier crystal step & ceiling spire
+  addPlat(12150, 558, 220, 62, 'solid', 'lower_platform');
+  addPlat(12150, 445, 220, 18, 'permeable', 'crystal_ledge');
+  addSpikeDown(12550, 72, 48, 62);
+
   // Alternating floor & ceiling Spider cadence
   addBeatCue(beatTime(58), 'switch');
   addSpikeUp(xAtTime(beatTime(58)) + 120);
@@ -404,9 +410,11 @@ function buildWorld1(): WorldDefinition {
   addBeatCue(beatTime(64), 'switch');
   addSpikeUp(xAtTime(beatTime(64)) + 120);
 
-  // Chasm 2 (14250..14560) with solid mid-air crystal block + ceiling route
-  addPlat(14300, 335, 220, 42, 'solid', 'obstacle');
-  addBeatCue(beatTime(71), 'jump');
+  // Chasm 2 (14250..14560): crystal bridge + mid-air stone block route
+  addBeatCue(beatTime(68), 'jump');
+  addPlat(14200, 520, 410, 18, 'permeable', 'crystal_ledge');
+  addPlat(14300, 345, 220, 38, 'solid', 'obstacle');
+  addBeatCue(beatTime(74), 'jump');
   addSpikeUp(15320);
   addRock(16180, 620, 66, 62, 345, true, 1.1);
 
@@ -454,16 +462,20 @@ function buildWorld1(): WorldDefinition {
   addSpikeUp(20510);
 
   // Chasm 3 (21100..21440) with mushroom-cap bridge
+  addBeatCue(beatTime(103), 'jump');
   addPlat(21040, 515, 460, 20, 'permeable', 'mushroom_cap');
   addSpikeDown(21260, 72, 48, 58);
+  addRock(21780, 620, 64, 60, 345, true, 1.15);
 
   // Building up to the 57.8s Seismic Rupture
   addBeatCue(beatTime(104), 'jump');
   addSpikeUp(22350);
   addPlat(22950, 515, 440, 20, 'permeable', 'mushroom_cap');
+  addBeatCue(beatTime(109), 'drop', 515);
   addSpikeUp(23180);
   addBeatCue(beatTime(112), 'switch');
   addSpikeDown(23850, 72, 50, 66);
+  addSpikeUp(24260);
   addRock(24620, 620, 68, 64, 345, true, 1.25);
 
   // Seismic fissure right at 57.8s break before Burning Roots eruption (59.75s)
@@ -516,7 +528,8 @@ function buildWorld1(): WorldDefinition {
   addBeatCue(beatTime(164), 'drop', 410);
   addSpikeUp(34380);
 
-  // Rhythmic fire & stalactite gauntlet
+  // Rhythmic fire, magma fissures & stalactite gauntlet
+  addMagmaCrack(34700, 620, 110);
   addBeatCue(beatTime(168), 'jump');
   addFireBed(35050, 620, 135, 44);
   addBeatCue(beatTime(171), 'switch');
@@ -528,19 +541,21 @@ function buildWorld1(): WorldDefinition {
   addSpikeUp(37750);
   addSpikeUp(38320);
 
-  // Magma chasm 5 (38800..39140) with permeable root bridge
+  // Magma chasm 5 (38800..39140) with permeable root bridge (cue ahead of bridge)
+  addBeatCue(beatTime(194), 'jump');
   addPlat(38740, 505, 460, 18, 'permeable', 'root_bridge');
   addSpikeDown(38960, 72, 48, 62);
 
   // High-energy climax into breakdown
-  addBeatCue(beatTime(190), 'jump');
+  addBeatCue(beatTime(199), 'jump');
   addFireBed(39750, 620, 145, 44);
+  addMagmaCrack(40220, 620, 110);
   addPlat(40550, 320, 250, 44, 'solid', 'obstacle');
   addFireBed(40610, 620, 140, 44);
-  addBeatCue(beatTime(197), 'switch');
+  addBeatCue(beatTime(206), 'switch');
   addSpikeDown(41420, 72, 50, 68);
   addRock(42150, 620, 68, 64, 345, true, 1.2);
-  addBeatCue(beatTime(204), 'jump');
+  addBeatCue(beatTime(215), 'jump');
   addFireBed(42860, 620, 140, 44);
   addSpikeUp(43580);
   addSpikeDown(44100, 72, 48, 64);
@@ -575,10 +590,12 @@ function buildWorld1(): WorldDefinition {
   addBeatCue(beatTime(239), 'drop', 515);
   addSpikeDown(47760, 72, 48, 66);
 
-  // Tunnel chasm 6 (48600..48960)
+  // Tunnel chasm 6 (48600..48960) -> Spider switch BEFORE pit edge + switch back after
   addSpikeUp(48180);
-  addBeatCue(beatTime(246), 'switch');
+  addBeatCue(beatTime(244), 'switch');
+  addBeatCue(beatTime(248), 'switch', 72);
   addSpikeUp(49420);
+  addPlat(49720, 558, 200, 62, 'solid', 'lower_platform');
 
   // Intensifying 116.5s+ falling rock storm
   addRock(50220, 620, 70, 66, 355, true, 1.3);
@@ -595,9 +612,10 @@ function buildWorld1(): WorldDefinition {
   addPlat(53880, 235, 62, 175, 'solid', 'wall');
   addSpikeDown(54160, 72, 48, 64);
 
-  // Tunnel chasm 7 (54300..54660)
-  addPlat(54340, 345, 240, 42, 'solid', 'obstacle');
+  // Tunnel chasm 7 (54300..54660): stepping root bridge + mid-air ceiling block
   addBeatCue(beatTime(274), 'jump');
+  addPlat(54240, 518, 460, 18, 'permeable', 'root_bridge');
+  addPlat(54340, 340, 220, 38, 'solid', 'obstacle');
   addSpikeUp(55220);
   addRock(55980, 620, 70, 66, 355, true, 1.25);
   addBeatCue(beatTime(281), 'jump');
@@ -631,9 +649,10 @@ function buildWorld1(): WorldDefinition {
   addFireBed(61540, 620, 145, 44);
   addSpikeDown(62180, 72, 50, 66);
 
-  // Final chasm 8 (62500..62840) with crystal bridge
+  // Final chasm 8 (62500..62840) with crystal bridge (cue right before takeoff)
+  addBeatCue(beatTime(316), 'jump');
   addPlat(62450, 505, 460, 18, 'permeable', 'crystal_ledge');
-  addBeatCue(beatTime(319), 'jump');
+  addMagmaCrack(63180, 620, 110);
   addSpikeUp(63540);
   addRock(64280, 620, 72, 68, 355, true, 1.4);
   addBeatCue(beatTime(326), 'jump');
@@ -642,9 +661,10 @@ function buildWorld1(): WorldDefinition {
   addSpikeUp(66240);
 
   // Final chasm 9 (66600..66940) -> ceiling switch across!
-  addBeatCue(beatTime(336), 'switch');
+  addBeatCue(beatTime(337), 'switch');
   addBeatCue(beatTime(340), 'switch', 72);
   addSpikeUp(67580);
+  addSpikeDown(67860, 72, 46, 60);
   addFireBed(68150, 620, 130, 44);
 
   // Blinding golden daylight shaft at the exterior surface exit!

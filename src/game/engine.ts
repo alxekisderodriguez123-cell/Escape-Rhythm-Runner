@@ -14,6 +14,7 @@ import {
 import { renderPlayer } from './player';
 import { renderWorldBackdrop, renderWorldForeground } from './scenarios';
 import { creatureSprites } from './sprites';
+import { worldAssets } from './worldAssets';
 import {
   GAME_CONFIG,
   type BeatRingEffect,
@@ -85,6 +86,7 @@ export class GameEngine {
     this.onDebugUpdate = onDebugUpdate;
 
     creatureSprites.preload();
+    worldAssets.preload();
 
     this.world = createWorld1Instance();
     this.camera = new Camera();
@@ -767,6 +769,7 @@ export class GameEngine {
 
     // 2. Player sprite-sheet animation, dust particles, beat rings & switch beams
     this.ctx.save();
+    this.ctx.imageSmoothingEnabled = true;
     this.ctx.translate(
       -this.camera.x + camOffset.dx + shakeOffsetX,
       -camOffset.dy + shakeOffsetY
