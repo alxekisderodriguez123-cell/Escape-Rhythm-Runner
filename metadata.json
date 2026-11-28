@@ -1,0 +1,6 @@
+{
+  "name": "Escape: Rhythm Runner",
+  "description": "Stage 1 prototype of a 2D side-scrolling subterranean auto-runner with gravity switching and touch gesture controls.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
