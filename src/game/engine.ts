@@ -1,4 +1,5 @@
 import { GameAudio } from './audio';
+import { evaluateBeatSync } from './beatmap';
 import { Camera } from './camera';
 import { TouchGestureController } from './controls';
 import {
@@ -11,9 +12,11 @@ import {
   stepPlayerPhysics,
 } from './physics';
 import { renderPlayer } from './player';
-import { renderScenario } from './scenarios';
+import { renderWorldBackdrop, renderWorldForeground } from './scenarios';
+import { creatureSprites } from './sprites';
 import {
   GAME_CONFIG,
+  type BeatRingEffect,
   type DebugSnapshot,
   type DustParticle,
   type GamePhase,
@@ -36,9 +39,10 @@ export class GameEngine {
   private world: WorldDefinition;
   private player: PlayerState;
   private particles: DustParticle[] = [];
+  private beatRings: BeatRingEffect[] = [];
   private touchTraces: TouchVisualTrace[] = [];
 
-  private phase: GamePhase = 'INTRO_CALM';
+  private phase: GamePhase = 'INTRO_HOME';
   private phaseTimer = 0;
   private waitingForAudioStart = false;
   private introTremorCooldown = 0;
@@ -48,6 +52,12 @@ export class GameEngine {
   private shakeIntensity = 0;
   private fireIntensityBoost = 0;
   private lightPulseAlpha = 0;
+  private darknessAlpha = 0;
+  private impactFlashAlpha = 0;
+  private currentBeatPhase = 0;
+
+  private onBeatCount = 0;
+  private lastActionOnBeat = false;
 
   private rafId: number | null = null;
   private resizeObserver: ResizeObserver | null = null;
@@ -62,7 +72,7 @@ export class GameEngine {
   private fpsTimer = 0;
 
   private lastGesture: GestureType | null = null;
-  private lastOutcome = 'Presentación del hogar';
+  private lastOutcome = 'Escena 1 · Calma en el hogar';
 
   constructor(canvas: HTMLCanvasElement, onDebugUpdate: (snapshot: DebugSnapshot) => void) {
     const context = canvas.getContext('2d');
@@ -73,6 +83,8 @@ export class GameEngine {
     this.canvas = canvas;
     this.ctx = context;
     this.onDebugUpdate = onDebugUpdate;
+
+    creatureSprites.preload();
 
     this.world = createWorld1Instance();
     this.camera = new Camera();
@@ -170,8 +182,9 @@ export class GameEngine {
       this.beginGameplay();
     } else {
       this.waitingForAudioStart = true;
-      this.phase = 'INTRO_COLLAPSE';
-      this.phaseTimer = GAME_CONFIG.INTRO_COLLAPSE_DURATION;
+      this.phase = 'INTRO_DARKNESS';
+      this.phaseTimer = GAME_CONFIG.INTRO_DARKNESS_DURATION;
+      this.darknessAlpha = 0.94;
       this.lastOutcome = 'Cargando pista musical...';
       this.emitDebugSnapshot();
     }
@@ -190,14 +203,20 @@ export class GameEngine {
     this.player = createInitialPlayer(this.world.introSpawnX, this.world.introSpawnY);
     this.player.animState = 'sleep';
     this.player.vx = 0;
-    this.phase = 'INTRO_CALM';
+    this.phase = 'INTRO_HOME';
     this.phaseTimer = 0;
+    this.introTremorCooldown = 0;
     this.waitingForAudioStart = false;
     this.shakeTimer = 0;
     this.fireIntensityBoost = 0;
     this.lightPulseAlpha = 0;
+    this.darknessAlpha = 0;
+    this.impactFlashAlpha = 0;
+    this.currentBeatPhase = 0;
+    this.onBeatCount = 0;
+    this.lastActionOnBeat = false;
     this.lastGesture = null;
-    this.lastOutcome = 'Presentación del hogar';
+    this.lastOutcome = 'Escena 1 · Calma en el hogar';
     this.camera.snapToPlayer(this.player.x, this.world.length);
     this.emitDebugSnapshot();
   }
@@ -205,6 +224,7 @@ export class GameEngine {
   private resetWorldObjects(): void {
     this.world = createWorld1Instance();
     this.particles = [];
+    this.beatRings = [];
     this.touchTraces = [];
     this.accumulator = 0;
   }
@@ -213,14 +233,20 @@ export class GameEngine {
     this.waitingForAudioStart = false;
     this.phase = 'PLAYING';
     this.phaseTimer = 0;
+    this.darknessAlpha = 0;
+    this.impactFlashAlpha = 0.92;
+    this.onBeatCount = 0;
+    this.lastActionOnBeat = false;
+    this.currentBeatPhase = 0;
 
     this.player = createInitialPlayer(this.world.gameplayStartX, this.world.gameplayStartY);
     this.player.isGrounded = true;
     this.player.groundedSurface = 'solid';
     this.player.animState = 'run';
     this.camera.snapToPlayer(this.player.x, this.world.length);
+    this.camera.triggerImpulse(0, 10, 1.035);
 
-    // Start MP3 soundtrack at exact t = 0.00s synchronized with first gameplay frame
+    // Start MP3 soundtrack at exact t = 0.00s synchronized with Scene 5 impact
     this.audio.startMusic(0);
     this.triggerCameraShake(0.85, 0.55);
     this.spawnCollapseDebris(this.player.x - 40, 120, 14);
@@ -242,9 +268,10 @@ export class GameEngine {
     }
 
     if (
-      this.phase === 'INTRO_CALM' ||
-      this.phase === 'INTRO_TREMORS' ||
-      this.phase === 'INTRO_COLLAPSE'
+      this.phase === 'INTRO_HOME' ||
+      this.phase === 'INTRO_UNEASE' ||
+      this.phase === 'INTRO_CATASTROPHE' ||
+      this.phase === 'INTRO_DARKNESS'
     ) {
       if (this.waitingForAudioStart && this.audio.isMusicLoaded()) {
         this.beginGameplay();
@@ -253,6 +280,8 @@ export class GameEngine {
     }
 
     if (this.phase !== 'PLAYING') return;
+
+    const musicTime = this.audio.getMusicTime();
 
     if (gesture.type === 'SWIPE_UP') {
       const prevGravity = this.player.gravityDir;
@@ -266,6 +295,7 @@ export class GameEngine {
           prevGravity,
           5
         );
+        this.evaluateRhythmicAction(musicTime, '#F5C25C', -4);
       }
     } else if (gesture.type === 'SWIPE_DOWN') {
       const result = attemptDropThrough(this.player);
@@ -292,12 +322,29 @@ export class GameEngine {
           this.player.gravityDir,
           6
         );
+        this.evaluateRhythmicAction(musicTime, '#5ED6E0', -5);
       } else {
         this.audio.playBlocked();
       }
     }
 
     this.emitDebugSnapshot();
+  }
+
+  private evaluateRhythmicAction(musicTime: number, ringColor: string, impulseY: number): void {
+    const beatEval = evaluateBeatSync(musicTime);
+    this.lastActionOnBeat = beatEval.onBeat;
+    if (beatEval.onBeat) {
+      this.onBeatCount += 1;
+      this.beatRings.push({
+        x: this.player.x + this.player.width * 0.5,
+        y: this.player.y + this.player.height * 0.5,
+        age: 0,
+        duration: 0.34,
+        color: ringColor,
+      });
+      this.camera.triggerImpulse(0, impulseY, 1.015);
+    }
   }
 
   private recordTouchTrace(gesture: GestureEvent): void {
@@ -345,53 +392,83 @@ export class GameEngine {
     this.elapsedTime += frameDt;
     this.updateEffects(frameDt);
 
-    if (this.phase === 'INTRO_CALM') {
+    if (this.phase === 'INTRO_HOME') {
       this.phaseTimer += frameDt;
       this.player.animState = 'sleep';
       this.player.tailPhase += frameDt * 2.2;
-      // Gentle slow camera drift revealing the root sanctuary
-      const panProgress = Math.min(1, this.phaseTimer / GAME_CONFIG.INTRO_CALM_DURATION);
-      this.camera.x = panProgress * 45;
+      this.darknessAlpha = 0;
 
-      if (this.phaseTimer >= GAME_CONFIG.INTRO_CALM_DURATION) {
-        this.phase = 'INTRO_TREMORS';
+      // Scene 1: Slow peaceful drift across the underground root sanctuary
+      const panProgress = Math.min(1, this.phaseTimer / GAME_CONFIG.INTRO_HOME_DURATION);
+      this.camera.x = panProgress * 55;
+
+      if (this.phaseTimer >= GAME_CONFIG.INTRO_HOME_DURATION) {
+        this.phase = 'INTRO_UNEASE';
         this.phaseTimer = 0;
-        this.player.animState = 'alert';
-        this.lastOutcome = 'Primeros temblores subterráneos';
-        this.triggerCameraShake(0.35, 0.4);
-        this.audio.playTremor(0.4);
+        this.introTremorCooldown = 0.7;
+        this.player.animState = 'wake';
+        this.lastOutcome = 'Escena 2 · Primeros indicios';
+        this.triggerCameraShake(0.3, 0.35);
+        this.audio.playTremor(0.35);
       }
-    } else if (this.phase === 'INTRO_TREMORS') {
+    } else if (this.phase === 'INTRO_UNEASE') {
+      this.phaseTimer += frameDt;
+      this.player.animState = 'wake';
+      this.introTremorCooldown -= frameDt;
+
+      const panProgress = Math.min(1, this.phaseTimer / GAME_CONFIG.INTRO_UNEASE_DURATION);
+      this.camera.x = 55 + panProgress * 35;
+
+      if (this.introTremorCooldown <= 0) {
+        this.introTremorCooldown = 1.15 - panProgress * 0.4;
+        this.triggerCameraShake(0.24 + panProgress * 0.28, 0.32);
+        this.audio.playTremor(0.32 + panProgress * 0.25);
+        this.spawnCollapseDebris(this.camera.x + 220 + Math.random() * 240, 62, 4);
+      }
+
+      if (this.phaseTimer >= GAME_CONFIG.INTRO_UNEASE_DURATION) {
+        this.phase = 'INTRO_CATASTROPHE';
+        this.phaseTimer = 0;
+        this.introTremorCooldown = 0.45;
+        this.player.animState = 'alert';
+        this.lastOutcome = 'Escena 3 · ¡Colapso en el hogar!';
+        this.triggerCameraShake(0.85, 0.8);
+        this.camera.triggerImpulse(-6, 5, 1.025);
+        this.audio.playCollapseImpact();
+        this.spawnCollapseDebris(this.player.x + 110, 60, 14);
+      }
+    } else if (this.phase === 'INTRO_CATASTROPHE') {
       this.phaseTimer += frameDt;
       this.player.animState = 'alert';
       this.introTremorCooldown -= frameDt;
 
+      const progress = Math.min(1, this.phaseTimer / GAME_CONFIG.INTRO_CATASTROPHE_DURATION);
       if (this.introTremorCooldown <= 0) {
-        const progress = this.phaseTimer / GAME_CONFIG.INTRO_TREMORS_DURATION;
-        this.introTremorCooldown = 1.15 - progress * 0.45;
-        this.triggerCameraShake(0.25 + progress * 0.45, 0.38);
-        this.audio.playTremor(0.35 + progress * 0.5);
-        this.spawnCollapseDebris(this.camera.x + 260 + Math.random() * 240, 60, 5);
+        this.introTremorCooldown = 0.85 - progress * 0.35;
+        this.triggerCameraShake(0.45 + progress * 0.4, 0.4);
+        this.audio.playTremor(0.55 + progress * 0.35);
+        this.spawnCollapseDebris(this.camera.x + 180 + Math.random() * 320, 60, 8);
       }
 
-      if (this.phaseTimer >= GAME_CONFIG.INTRO_TREMORS_DURATION) {
-        this.phase = 'INTRO_COLLAPSE';
+      if (this.phaseTimer >= GAME_CONFIG.INTRO_CATASTROPHE_DURATION) {
+        this.phase = 'INTRO_DARKNESS';
         this.phaseTimer = 0;
-        this.triggerCameraShake(0.85, 0.85);
-        this.audio.playCollapseImpact();
-        this.spawnCollapseDebris(this.player.x + 120, 60, 14);
-        this.lastOutcome = '¡El hogar colapsa!';
+        this.lastOutcome = 'Escena 4 · Oscuridad antes del escape';
+        this.audio.playTremor(0.85);
+        this.triggerCameraShake(0.65, 0.5);
       }
-    } else if (this.phase === 'INTRO_COLLAPSE') {
+    } else if (this.phase === 'INTRO_DARKNESS') {
       this.phaseTimer += frameDt;
       this.player.animState = 'alert';
+      const darkProgress = Math.min(1, this.phaseTimer / GAME_CONFIG.INTRO_DARKNESS_DURATION);
+      this.darknessAlpha = darkProgress * 0.94;
 
-      if (this.phaseTimer >= GAME_CONFIG.INTRO_COLLAPSE_DURATION) {
+      if (this.phaseTimer >= GAME_CONFIG.INTRO_DARKNESS_DURATION) {
         if (this.audio.isUnlocked() && this.audio.isMusicLoaded()) {
           this.beginGameplay();
         } else {
           this.waitingForAudioStart = true;
-          this.triggerCameraShake(0.35, 0.25);
+          this.darknessAlpha = 0.94;
         }
       }
     } else if (this.phase === 'PLAYING') {
@@ -403,7 +480,7 @@ export class GameEngine {
       }
     }
 
-    // Update particles & touch traces
+    // Update particles, beat rings & touch traces
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.age += frameDt;
@@ -414,6 +491,14 @@ export class GameEngine {
       }
       if (p.age >= p.duration) {
         this.particles.splice(i, 1);
+      }
+    }
+
+    for (let i = this.beatRings.length - 1; i >= 0; i--) {
+      const ring = this.beatRings[i];
+      ring.age += frameDt;
+      if (ring.age >= ring.duration) {
+        this.beatRings.splice(i, 1);
       }
     }
 
@@ -434,6 +519,8 @@ export class GameEngine {
 
   private updateGameplay(frameDt: number): void {
     const musicTime = this.audio.getMusicTime();
+    const beatEval = evaluateBeatSync(musicTime);
+    this.currentBeatPhase = beatEval.beatPhase;
     this.processMusicTimeline(musicTime);
 
     this.accumulator += frameDt;
@@ -458,9 +545,10 @@ export class GameEngine {
       );
       for (let i = 0; i < rockImpacts.length; i++) {
         const impact = rockImpacts[i];
-        this.triggerCameraShake(0.42, 0.25);
+        this.triggerCameraShake(0.38 * impact.scale, 0.25);
+        this.camera.triggerImpulse(0, 5 * impact.scale, 1.012);
         this.audio.playCollapseImpact();
-        this.spawnCollapseDebris(impact.x, impact.y - 12, 10);
+        this.spawnCollapseDebris(impact.x, impact.y - 12, Math.round(8 * impact.scale));
       }
 
       const hitReason = checkHazardCollision(
@@ -486,7 +574,7 @@ export class GameEngine {
       this.accumulator -= GAME_CONFIG.FIXED_DT;
     }
 
-    this.camera.update(this.player.x, this.world.length, frameDt);
+    this.camera.update(this.player.x, this.player.y, this.world.length, frameDt);
   }
 
   private processMusicTimeline(musicTime: number): void {
@@ -499,8 +587,20 @@ export class GameEngine {
         case 'CAMERA_SHAKE':
           this.triggerCameraShake(ev.intensity, ev.duration ?? 0.4);
           break;
+        case 'HEAVY_IMPACT':
+          this.triggerCameraShake(ev.intensity, ev.duration ?? 0.6);
+          this.camera.triggerImpulse(-6, 10, 1.038);
+          this.lightPulseAlpha = Math.max(this.lightPulseAlpha, ev.intensity * 0.7);
+          this.audio.playCollapseImpact();
+          this.spawnCollapseDebris(this.camera.x + this.camera.viewWidth * 0.58, 70, 14);
+          break;
+        case 'SECTION_ZOOM':
+          this.camera.triggerImpulse(0, 0, 1.032);
+          this.lightPulseAlpha = Math.max(this.lightPulseAlpha, ev.intensity * 0.55);
+          break;
         case 'COLLAPSE_BURST':
           this.triggerCameraShake(ev.intensity * 0.85, ev.duration ?? 0.5);
+          this.camera.triggerImpulse(-3, 5, 1.015);
           this.spawnCollapseDebris(this.camera.x + this.camera.viewWidth * 0.65, 72, 12);
           break;
         case 'FIRE_SURGE':
@@ -552,6 +652,9 @@ export class GameEngine {
     }
     if (this.lightPulseAlpha > 0) {
       this.lightPulseAlpha = Math.max(0, this.lightPulseAlpha - dt * 1.8);
+    }
+    if (this.impactFlashAlpha > 0) {
+      this.impactFlashAlpha = Math.max(0, this.impactFlashAlpha - dt * 2.6);
     }
   }
 
@@ -627,33 +730,52 @@ export class GameEngine {
     const shakeOffsetY = (Math.random() - 0.5) * 12 * shakeStrength;
 
     const tremorStrength =
-      this.phase === 'INTRO_TREMORS'
-        ? 0.4 + 0.5 * (this.phaseTimer / GAME_CONFIG.INTRO_TREMORS_DURATION)
-        : shakeStrength;
+      this.phase === 'INTRO_UNEASE'
+        ? 0.25 + 0.35 * (this.phaseTimer / GAME_CONFIG.INTRO_UNEASE_DURATION)
+        : this.phase === 'INTRO_CATASTROPHE'
+          ? 0.6 + 0.4 * (this.phaseTimer / GAME_CONFIG.INTRO_CATASTROPHE_DURATION)
+          : shakeStrength;
+
+    const fx = {
+      elapsedTime: this.elapsedTime,
+      shakeOffsetX,
+      shakeOffsetY,
+      tremorStrength,
+      fireIntensityBoost: this.fireIntensityBoost,
+      lightPulseAlpha: this.lightPulseAlpha,
+      darknessAlpha: this.darknessAlpha,
+      impactFlashAlpha: this.impactFlashAlpha,
+      beatPhase: this.currentBeatPhase,
+      phase: this.phase,
+    };
+
+    const camOffset = this.camera.getEffectiveOffset();
 
     this.ctx.save();
     this.ctx.scale(this.camera.scale, this.camera.scale);
 
-    renderScenario(
-      this.ctx,
-      this.world,
-      this.camera,
-      {
-        elapsedTime: this.elapsedTime,
-        shakeOffsetX,
-        shakeOffsetY,
-        tremorStrength,
-        fireIntensityBoost: this.fireIntensityBoost,
-        lightPulseAlpha: this.lightPulseAlpha,
-        phase: this.phase,
-      },
-      this.touchTraces
-    );
+    if (Math.abs(this.camera.zoomPulse - 1) > 0.0005) {
+      const cx = this.camera.viewWidth * 0.5;
+      const cy = this.camera.viewHeight * 0.5;
+      this.ctx.translate(cx, cy);
+      this.ctx.scale(this.camera.zoomPulse, this.camera.zoomPulse);
+      this.ctx.translate(-cx, -cy);
+    }
 
+    // 1. Far & Mid parallax planes + world props + sculpted platforms + cues + hazards
+    renderWorldBackdrop(this.ctx, this.world, this.camera, fx);
+
+    // 2. Player sprite-sheet animation, dust particles, beat rings & switch beams
     this.ctx.save();
-    this.ctx.translate(-this.camera.x + shakeOffsetX, shakeOffsetY);
-    renderPlayer(this.ctx, this.player, this.particles, this.elapsedTime);
+    this.ctx.translate(
+      -this.camera.x + camOffset.dx + shakeOffsetX,
+      -camOffset.dy + shakeOffsetY
+    );
+    renderPlayer(this.ctx, this.player, this.particles, this.beatRings, this.elapsedTime);
     this.ctx.restore();
+
+    // 3. Near props + Foreground framing plane + volumetric dust/embers + darkness/flash + touch traces
+    renderWorldForeground(this.ctx, this.world, this.camera, fx, this.touchTraces);
 
     this.ctx.restore();
   }
@@ -690,6 +812,8 @@ export class GameEngine {
       musicLoaded: this.audio.isMusicLoaded(),
       audioUnlocked: this.audio.isUnlocked(),
       progressPct,
+      onBeatCount: this.onBeatCount,
+      lastActionOnBeat: this.lastActionOnBeat,
       paused: this.phase === 'PAUSED',
       muted: this.audio.isMuted(),
     });

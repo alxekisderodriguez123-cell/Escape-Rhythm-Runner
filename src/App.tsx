@@ -4,7 +4,7 @@ import { GameEngine } from './game/engine';
 import type { DebugSnapshot, GestureType } from './game/types';
 
 const INITIAL_DEBUG: DebugSnapshot = {
-  x: 215,
+  x: 245,
   y: 582,
   vx: 0,
   vy: 0,
@@ -13,15 +13,17 @@ const INITIAL_DEBUG: DebugSnapshot = {
   groundedSurface: 'solid',
   blockedByWall: false,
   lastGesture: null,
-  lastOutcome: 'Presentación del hogar',
+  lastOutcome: 'Escena 1 · Calma en el hogar',
   fps: 60,
-  phase: 'INTRO_CALM',
-  sectionName: 'Sección 1 · Estancia Inicial',
+  phase: 'INTRO_HOME',
+  sectionName: 'Escena · Estancia Inicial',
   musicTime: 0,
   musicDuration: 0,
   musicLoaded: false,
   audioUnlocked: false,
   progressPct: 0,
+  onBeatCount: 0,
+  lastActionOnBeat: false,
   paused: false,
   muted: false,
 };
@@ -34,9 +36,10 @@ function formatGestureLabel(gesture: GestureType | null): string {
 }
 
 function formatStateLabel(snapshot: DebugSnapshot): string {
-  if (snapshot.phase === 'INTRO_CALM') return 'Intro · Calma en hogar';
-  if (snapshot.phase === 'INTRO_TREMORS') return 'Intro · Primeros temblores';
-  if (snapshot.phase === 'INTRO_COLLAPSE') return 'Intro · Gran derrumbe';
+  if (snapshot.phase === 'INTRO_HOME') return 'Intro 1 · Calma en hogar';
+  if (snapshot.phase === 'INTRO_UNEASE') return 'Intro 2 · Primeros temblores';
+  if (snapshot.phase === 'INTRO_CATASTROPHE') return 'Intro 3 · Catástrofe';
+  if (snapshot.phase === 'INTRO_DARKNESS') return 'Intro 4 · Oscuridad';
   if (snapshot.phase === 'DEAD') return 'Impacto fatal';
   if (snapshot.phase === 'VICTORY') return 'Escape completado';
   if (snapshot.blockedByWall) {
@@ -86,12 +89,13 @@ export default function App() {
   };
 
   const isIntroPhase =
-    debug.phase === 'INTRO_CALM' ||
-    debug.phase === 'INTRO_TREMORS' ||
-    debug.phase === 'INTRO_COLLAPSE';
+    debug.phase === 'INTRO_HOME' ||
+    debug.phase === 'INTRO_UNEASE' ||
+    debug.phase === 'INTRO_CATASTROPHE' ||
+    debug.phase === 'INTRO_DARKNESS';
 
   const waitingAudioTap =
-    debug.phase === 'INTRO_COLLAPSE' && (!debug.audioUnlocked || !debug.musicLoaded);
+    debug.phase === 'INTRO_DARKNESS' && (!debug.audioUnlocked || !debug.musicLoaded);
 
   return (
     <main className="relative w-full h-dvh overflow-hidden bg-[#0b0e16] touch-none select-none">
@@ -101,18 +105,19 @@ export default function App() {
         aria-label="Escape: Rhythm Runner — Mundo 1: El Hogar Derrumbado"
       />
 
-      {/* Minimal narrative cue during intro (unobtrusive, pointer-events-none) */}
+      {/* Minimal narrative cue during 5-scene intro */}
       {isIntroPhase && (
         <div className="pointer-events-none fixed inset-x-0 bottom-7 z-10 flex flex-col items-center gap-1.5 px-4 text-center">
-          <p className="text-xs font-medium tracking-wide text-amber-200/85 drop-shadow">
-            {debug.phase === 'INTRO_CALM' && 'Mundo 1 · El Hogar Derrumbado'}
-            {debug.phase === 'INTRO_TREMORS' && 'Algo tiembla bajo las raíces...'}
-            {debug.phase === 'INTRO_COLLAPSE' &&
+          <p className="text-xs font-medium tracking-wide text-amber-200/90 drop-shadow">
+            {debug.phase === 'INTRO_HOME' && 'Mundo 1 · El Hogar Derrumbado'}
+            {debug.phase === 'INTRO_UNEASE' && 'Un murmullo sacude las raíces antiguas...'}
+            {debug.phase === 'INTRO_CATASTROPHE' && '¡La caverna cede bajo el terremoto!'}
+            {debug.phase === 'INTRO_DARKNESS' &&
               (waitingAudioTap
                 ? 'Toca la pantalla para iniciar la huida con música'
-                : '¡El techo cede! Prepárate para correr')}
+                : '¡Prepárate para correr!')}
           </p>
-          {!debug.audioUnlocked && debug.phase !== 'INTRO_COLLAPSE' && (
+          {!debug.audioUnlocked && debug.phase !== 'INTRO_DARKNESS' && (
             <p className="text-[11px] text-slate-300/75 drop-shadow">
               Toca en cualquier lugar para activar el sonido
             </p>
@@ -184,6 +189,11 @@ export default function App() {
             <dt className="text-slate-400">Música</dt>
             <dd className="text-right text-cyan-300">
               {formatMusicTime(debug.musicTime)} / {formatMusicTime(debug.musicDuration)}
+            </dd>
+
+            <dt className="text-slate-400">Ritmo</dt>
+            <dd className="text-right text-emerald-300">
+              {debug.onBeatCount} aciertos · {debug.lastActionOnBeat ? 'A tiempo' : 'Libre'}
             </dd>
 
             <dt className="text-slate-400">Posición</dt>

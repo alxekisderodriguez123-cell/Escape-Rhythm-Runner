@@ -22,6 +22,7 @@ export interface RockImpactEvent {
   x: number;
   y: number;
   width: number;
+  scale: number;
 }
 
 export function createInitialPlayer(spawnX: number, spawnY: number): PlayerState {
@@ -37,12 +38,16 @@ export function createInitialPlayer(spawnX: number, spawnY: number): PlayerState
     groundedSurface: null,
     groundedPlatformId: null,
     blockedByWall: false,
+    strideDistance: 0,
     runCycle: 0,
     tailPhase: 0,
     animState: 'run',
     dropThroughPlatformId: null,
     dropThroughTimer: 0,
     coyoteTimer: 0,
+    landTimer: 0,
+    switchTimer: 0,
+    jumpTimer: 0,
     switchBeam: null,
     blockedFlashTimer: 0,
     deathTimer: 0,
@@ -78,6 +83,15 @@ export function stepPlayerPhysics(
   if (player.blockedFlashTimer > 0) {
     player.blockedFlashTimer = Math.max(0, player.blockedFlashTimer - dt);
   }
+  if (player.landTimer > 0) {
+    player.landTimer = Math.max(0, player.landTimer - dt);
+  }
+  if (player.switchTimer > 0) {
+    player.switchTimer = Math.max(0, player.switchTimer - dt);
+  }
+  if (player.jumpTimer > 0) {
+    player.jumpTimer = Math.max(0, player.jumpTimer - dt);
+  }
   if (player.switchBeam) {
     player.switchBeam.age += dt;
     if (player.switchBeam.age >= player.switchBeam.duration) {
@@ -93,14 +107,13 @@ export function stepPlayerPhysics(
   for (let i = 0; i < platforms.length; i++) {
     const plat = platforms[i];
     if (plat.surface !== 'solid') continue;
-    // Spatial fast skip for long levels
     if (plat.x > player.x + player.width + 40 || plat.x + plat.width < player.x - 40) continue;
 
     const vertOverlap =
       player.y + player.height > plat.y + 1 && player.y < plat.y + plat.height - 1;
     if (!vertOverlap) continue;
 
-    if (player.x + player.width > plat.x && prevX + player.width <= plat.x + 8) {
+    if (player.x + player.width > plat.x && prevX + player.width <= plat.x + 10) {
       player.x = plat.x - player.width;
       player.blockedByWall = true;
     } else if (
@@ -120,6 +133,7 @@ export function stepPlayerPhysics(
     }
   }
 
+  const actualDx = Math.max(0, player.x - prevX);
   player.vx = player.blockedByWall ? 0 : GAME_CONFIG.RUN_SPEED;
 
   // 2. Vertical gravity integration & collision resolution
@@ -197,25 +211,45 @@ export function stepPlayerPhysics(
     }
   }
 
+  const landed = !wasGrounded && player.isGrounded;
+  if (landed && player.switchTimer <= 0) {
+    player.landTimer = 0.11;
+  }
+
   player.tailPhase += dt * 7;
 
   if (player.isGrounded) {
     player.coyoteTimer = GAME_CONFIG.COYOTE_TIME;
     if (!player.blockedByWall) {
-      player.runCycle += dt * 14;
+      player.strideDistance += actualDx;
+      player.runCycle += dt * 16;
     }
-    player.animState = 'run';
+    if (player.switchTimer > 0) {
+      player.animState = 'switch';
+    } else if (player.landTimer > 0) {
+      player.animState = 'land';
+    } else if (player.blockedByWall) {
+      player.animState = 'jump_anticipation';
+    } else {
+      player.animState = 'run';
+    }
   } else {
     player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
-    const movingAwayFromGravity = player.vy * player.gravityDir < 0;
-    player.animState = movingAwayFromGravity ? 'jump' : 'fall';
+    if (player.switchTimer > 0) {
+      player.animState = 'switch';
+    } else if (player.jumpTimer > 0.09) {
+      player.animState = 'jump_anticipation';
+    } else {
+      const movingAwayFromGravity = player.vy * player.gravityDir < 0;
+      player.animState = movingAwayFromGravity ? 'jump' : 'fall';
+    }
   }
 
   const fellOut =
     player.y > GAME_CONFIG.WORLD_HEIGHT + 90 || player.y + player.height < -90;
 
   return {
-    landed: !wasGrounded && player.isGrounded,
+    landed,
     fellOut,
   };
 }
@@ -230,6 +264,9 @@ export function attemptJump(player: PlayerState): ActionResult {
   player.groundedSurface = null;
   player.groundedPlatformId = null;
   player.coyoteTimer = 0;
+  player.landTimer = 0;
+  player.switchTimer = 0;
+  player.jumpTimer = 0.12;
   player.animState = 'jump';
   return {
     ok: true,
@@ -255,7 +292,8 @@ export function attemptDropThrough(player: PlayerState): ActionResult {
   player.groundedSurface = null;
   player.groundedPlatformId = null;
   player.coyoteTimer = 0;
-  player.vy = Math.max(player.vy, 150);
+  player.landTimer = 0;
+  player.vy = Math.max(player.vy, 175);
   player.animState = 'fall';
 
   return { ok: true, reason: 'Atravesó plataforma permeable' };
@@ -364,6 +402,8 @@ export function attemptGravitySwitch(
   player.coyoteTimer = GAME_CONFIG.COYOTE_TIME;
   player.dropThroughPlatformId = null;
   player.dropThroughTimer = 0;
+  player.landTimer = 0;
+  player.switchTimer = 0.13;
   player.animState = 'switch';
 
   player.switchBeam = {
@@ -415,7 +455,7 @@ export function stepFallingRocks(
     }
 
     if (rock.state === 'falling') {
-      rock.vy = Math.min(960, rock.vy + 1650 * dt);
+      rock.vy = Math.min(1040, rock.vy + 1850 * dt);
       rock.y += rock.vy * dt;
       rock.rotation += rock.rotSpeed * dt;
 
@@ -429,6 +469,7 @@ export function stepFallingRocks(
           x: rock.x + rock.width * 0.5,
           y: rock.targetY,
           width: rock.width,
+          scale: rock.scale ?? 1,
         });
       }
     }
@@ -442,10 +483,9 @@ export function checkHazardCollision(
   hazards: Hazard[],
   fallingRocks: FallingRock[]
 ): string | null {
-  // Forgiving core player hitbox (slightly inset from soft ears/tail edges)
-  const px = player.x + 7;
+  const px = player.x + 8;
   const py = player.y + 6;
-  const pw = player.width - 14;
+  const pw = player.width - 16;
   const ph = player.height - 10;
 
   for (let i = 0; i < hazards.length; i++) {
@@ -453,7 +493,6 @@ export function checkHazardCollision(
     if (h.x > player.x + player.width + 40 || h.x + h.width < player.x - 40) continue;
 
     if (h.kind === 'spike_up') {
-      // Triangular tapered spike hitbox so tip grazing is fair
       const insetX = Math.max(6, h.width * 0.22);
       const insetTop = Math.max(8, h.height * 0.24);
       if (rectsOverlap(px, py, pw, ph, h.x + insetX, h.y + insetTop, h.width - insetX * 2, h.height - insetTop)) {
@@ -466,8 +505,8 @@ export function checkHazardCollision(
         return 'Estalactita afilada';
       }
     } else if (h.kind === 'fire_bed') {
-      const insetX = 8;
-      const insetTop = Math.max(10, h.height * 0.3);
+      const insetX = 9;
+      const insetTop = Math.max(10, h.height * 0.32);
       if (rectsOverlap(px, py, pw, ph, h.x + insetX, h.y + insetTop, h.width - insetX * 2, h.height - insetTop)) {
         return 'Raíz incendiada';
       }

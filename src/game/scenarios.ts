@@ -1,10 +1,16 @@
 import type { Camera } from './camera';
+import {
+  renderFarCavernPlane,
+  renderForegroundCavernPlane,
+  renderMidCavernPlane,
+  renderSculptedPlatform,
+} from './cavernRenderer';
 import { renderAmbientProp, sampleBiome } from './environment';
 import type {
+  BeatCueMarker,
   FallingRock,
   GamePhase,
   Hazard,
-  Platform,
   TouchVisualTrace,
   WorldDefinition,
 } from './types';
@@ -16,10 +22,105 @@ export interface ScenarioRenderFx {
   tremorStrength: number;
   fireIntensityBoost: number;
   lightPulseAlpha: number;
+  darknessAlpha: number;
+  impactFlashAlpha: number;
+  beatPhase: number;
   phase: GamePhase;
 }
 
-export function renderScenario(
+export function renderWorldBackdrop(
+  ctx: CanvasRenderingContext2D,
+  world: WorldDefinition,
+  camera: Camera,
+  fx: ScenarioRenderFx
+): void {
+  const { viewWidth, viewHeight, x: camX } = camera;
+  const { elapsedTime, tremorStrength, fireIntensityBoost, beatPhase } = fx;
+  const camOffset = camera.getEffectiveOffset();
+
+  const sampleX = camX + viewWidth * 0.42;
+  const biome = sampleBiome(world.biomes, sampleX);
+
+  // Plane 1: Far Cavern Depth (0.22x parallax)
+  renderFarCavernPlane(ctx, camX, viewWidth, viewHeight, biome, sampleX);
+
+  // Plane 2: Midground Cavern Architecture (0.58x parallax)
+  renderMidCavernPlane(ctx, camX, viewWidth, viewHeight, biome);
+
+  // World-space camera transform with shake & damped vertical tracking
+  ctx.save();
+  ctx.translate(-camX + camOffset.dx + fx.shakeOffsetX, -camOffset.dy + fx.shakeOffsetY);
+
+  const visLeft = camX - 280;
+  const visRight = camX + viewWidth + 280;
+
+  // Far & Mid World Props
+  for (let i = 0; i < world.props.length; i++) {
+    const prop = world.props[i];
+    if (prop.layer === 'near') continue;
+    if (prop.x + prop.width < visLeft || prop.x > visRight) continue;
+    renderAmbientProp(ctx, prop, elapsedTime, tremorStrength, fireIntensityBoost);
+  }
+
+  // Subtle world section titles carved into cavern background
+  for (let i = 0; i < world.zones.length; i++) {
+    const zone = world.zones[i];
+    if (zone.x < visLeft - 420 || zone.x > visRight + 240) continue;
+    ctx.save();
+    ctx.fillStyle = 'rgba(241, 245, 249, 0.42)';
+    ctx.font = '600 13px ui-sans-serif, system-ui, sans-serif';
+    ctx.fillText(zone.title, zone.x, 112);
+    ctx.fillStyle = 'rgba(203, 213, 225, 0.34)';
+    ctx.font = '400 12px ui-sans-serif, system-ui, sans-serif';
+    ctx.fillText(zone.subtitle, zone.x, 130);
+    ctx.restore();
+  }
+
+  // Organic Playable Cavern Terrain
+  for (let i = 0; i < world.platforms.length; i++) {
+    const plat = world.platforms[i];
+    if (plat.x + plat.width < visLeft || plat.x > visRight) continue;
+    renderSculptedPlatform(
+      ctx,
+      plat,
+      biome.stoneFill,
+      biome.stoneEdge,
+      biome.accentColor,
+      sampleX
+    );
+  }
+
+  // Musical Rhythm Takeoff/Switch Cues
+  for (let i = 0; i < world.beatCues.length; i++) {
+    const cue = world.beatCues[i];
+    if (cue.x < visLeft || cue.x > visRight) continue;
+    renderBeatCue(ctx, cue, beatPhase, biome.accentColor);
+  }
+
+  // Lethal Hazards (spikes, burning roots, magma cracks)
+  for (let i = 0; i < world.hazards.length; i++) {
+    const h = world.hazards[i];
+    if (h.x + h.width < visLeft || h.x > visRight) continue;
+    renderHazard(ctx, h, elapsedTime, fireIntensityBoost);
+  }
+
+  // Dynamic Falling Rocks (telegraph -> drop -> shatter)
+  for (let i = 0; i < world.fallingRocks.length; i++) {
+    const rock = world.fallingRocks[i];
+    if (rock.settled) continue;
+    if (rock.x + rock.width < visLeft || rock.x > visRight) continue;
+    renderFallingRock(ctx, rock, elapsedTime);
+  }
+
+  // Exterior Daylight Exit
+  if (world.exitX >= visLeft - 360 && world.exitX <= visRight + 360) {
+    renderExteriorExit(ctx, world.exitX, elapsedTime);
+  }
+
+  ctx.restore();
+}
+
+export function renderWorldForeground(
   ctx: CanvasRenderingContext2D,
   world: WorldDefinition,
   camera: Camera,
@@ -28,110 +129,47 @@ export function renderScenario(
 ): void {
   const { viewWidth, viewHeight, x: camX } = camera;
   const { elapsedTime, tremorStrength, fireIntensityBoost, lightPulseAlpha } = fx;
-
-  const sampleX = camX + viewWidth * 0.35;
+  const camOffset = camera.getEffectiveOffset();
+  const sampleX = camX + viewWidth * 0.42;
   const biome = sampleBiome(world.biomes, sampleX);
-
-  // 1. Deep Subterranean Backdrop Gradient (smoothly interpolates across sections)
-  const bgGrad = ctx.createLinearGradient(0, 0, 0, viewHeight);
-  bgGrad.addColorStop(0, biome.bgTop);
-  bgGrad.addColorStop(1, biome.bgBottom);
-  ctx.fillStyle = bgGrad;
-  ctx.fillRect(0, 0, viewWidth, viewHeight);
-
-  // 2. Far Parallax Layer (distant cavern arches & stalactites at 0.25x speed)
-  ctx.save();
-  const parallaxFar = camX * 0.25;
-  const archSpacing = 360;
-  const firstArch = Math.floor(parallaxFar / archSpacing) * archSpacing;
-  for (
-    let ax = firstArch - archSpacing;
-    ax < parallaxFar + viewWidth + archSpacing;
-    ax += archSpacing
-  ) {
-    const sx = ax - parallaxFar;
-    ctx.fillStyle = biome.farSilhouette;
-    ctx.fillRect(sx, 50, 52, viewHeight - 100);
-    ctx.beginPath();
-    ctx.moveTo(sx - 40, 145);
-    ctx.quadraticCurveTo(sx + 26, 72, sx + 110, 140);
-    ctx.lineTo(sx + 110, 175);
-    ctx.lineTo(sx - 40, 175);
-    ctx.closePath();
-    ctx.fill();
-  }
-  ctx.restore();
-
-  // 3. Ambient Floating Particles (fireflies in calm home, embers/ash later)
-  renderAtmosphericMotes(ctx, camX, viewWidth, viewHeight, elapsedTime, sampleX);
-
-  // 4. World-space Camera Transform (with earthquake shake offset)
-  ctx.save();
-  ctx.translate(-camX + fx.shakeOffsetX, fx.shakeOffsetY);
 
   const visLeft = camX - 240;
   const visRight = camX + viewWidth + 240;
 
-  // Far & Mid Ambient Props (culled to camera viewport)
-  for (let i = 0; i < world.props.length; i++) {
-    const prop = world.props[i];
-    if (prop.layer === 'near') continue;
-    if (prop.x + prop.width < visLeft || prop.x > visRight) continue;
-    renderAmbientProp(ctx, prop, elapsedTime, tremorStrength, fireIntensityBoost);
-  }
-
-  // Subtle world section markers on cavern back wall
-  for (let i = 0; i < world.zones.length; i++) {
-    const zone = world.zones[i];
-    if (zone.x < visLeft - 400 || zone.x > visRight + 200) continue;
-    ctx.save();
-    ctx.fillStyle = 'rgba(241, 245, 249, 0.36)';
-    ctx.font = '600 13px ui-sans-serif, system-ui, sans-serif';
-    ctx.fillText(zone.title, zone.x, 110);
-    ctx.fillStyle = 'rgba(203, 213, 225, 0.3)';
-    ctx.font = '400 12px ui-sans-serif, system-ui, sans-serif';
-    ctx.fillText(zone.subtitle, zone.x, 128);
-    ctx.restore();
-  }
-
-  // Playable Platforms & Terrain
-  for (let i = 0; i < world.platforms.length; i++) {
-    const plat = world.platforms[i];
-    if (plat.x + plat.width < visLeft || plat.x > visRight) continue;
-    renderPlatform(ctx, plat, biome.stoneFill, biome.stoneEdge, biome.accentColor);
-  }
-
-  // Hazards (spikes, animated fire beds, magma cracks)
-  for (let i = 0; i < world.hazards.length; i++) {
-    const h = world.hazards[i];
-    if (h.x + h.width < visLeft || h.x > visRight) continue;
-    renderHazard(ctx, h, elapsedTime, fireIntensityBoost);
-  }
-
-  // Dynamic Falling Rocks (telegraph + plummet)
-  for (let i = 0; i < world.fallingRocks.length; i++) {
-    const rock = world.fallingRocks[i];
-    if (rock.settled) continue;
-    if (rock.x + rock.width < visLeft || rock.x > visRight) continue;
-    renderFallingRock(ctx, rock, elapsedTime);
-  }
-
-  // Exterior Escape Portal Glow at end of Section 6
-  if (world.exitX >= visLeft - 300 && world.exitX <= visRight + 300) {
-    renderExteriorExit(ctx, world.exitX, elapsedTime);
-  }
-
-  // Near Foreground Props
+  // Near world-space props (e.g. framing vines/sunbeams)
+  ctx.save();
+  ctx.translate(-camX + camOffset.dx + fx.shakeOffsetX, -camOffset.dy + fx.shakeOffsetY);
   for (let i = 0; i < world.props.length; i++) {
     const prop = world.props[i];
     if (prop.layer !== 'near') continue;
     if (prop.x + prop.width < visLeft || prop.x > visRight) continue;
     renderAmbientProp(ctx, prop, elapsedTime, tremorStrength, fireIntensityBoost);
   }
-
   ctx.restore();
 
-  // 5. Musical Light Pulse / Destruction Vignette Overlay (screen-space)
+  // Plane 3: Fast Foreground Framing Layer (1.34x parallax)
+  renderForegroundCavernPlane(ctx, camX, viewWidth, viewHeight, sampleX);
+
+  // Volumetric Atmospheric Motes (fireflies / cave dust / swift embers)
+  renderAtmosphericMotes(ctx, camX, viewWidth, viewHeight, elapsedTime, sampleX);
+
+  // Deep tunnel edge vignette (never obscures gameplay corridor)
+  if (biome.darkness > 0.02) {
+    const vig = ctx.createRadialGradient(
+      viewWidth * 0.48,
+      viewHeight * 0.5,
+      viewHeight * 0.34,
+      viewWidth * 0.48,
+      viewHeight * 0.5,
+      viewWidth * 0.72
+    );
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, `rgba(4, 4, 8, ${biome.darkness})`);
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, viewWidth, viewHeight);
+  }
+
+  // Musical Impact Light Pulse
   if (lightPulseAlpha > 0.01) {
     ctx.save();
     ctx.fillStyle = biome.accentColor;
@@ -140,7 +178,23 @@ export function renderScenario(
     ctx.restore();
   }
 
-  // 6. Touch Gesture Visual Traces
+  // Scene 4 Cinematic Darkness Transition (before Gameplay Impact)
+  if (fx.darknessAlpha > 0.005) {
+    ctx.save();
+    ctx.fillStyle = `rgba(3, 3, 6, ${Math.min(0.96, fx.darknessAlpha)})`;
+    ctx.fillRect(0, 0, viewWidth, viewHeight);
+    ctx.restore();
+  }
+
+  // Scene 5 Opening Impact Flash
+  if (fx.impactFlashAlpha > 0.005) {
+    ctx.save();
+    ctx.fillStyle = `rgba(255, 244, 214, ${Math.min(0.95, fx.impactFlashAlpha)})`;
+    ctx.fillRect(0, 0, viewWidth, viewHeight);
+    ctx.restore();
+  }
+
+  // Touch Gesture Visual Traces
   for (let i = 0; i < touchTraces.length; i++) {
     const trace = touchTraces[i];
     const alpha = Math.max(0, 1 - trace.age / trace.duration);
@@ -166,6 +220,45 @@ export function renderScenario(
   }
 }
 
+function renderBeatCue(
+  ctx: CanvasRenderingContext2D,
+  cue: BeatCueMarker,
+  beatPhase: number,
+  accentColor: string
+): void {
+  const pulse = 0.45 + 0.55 * (1 - beatPhase);
+  ctx.save();
+  ctx.globalAlpha = 0.55 * pulse;
+  ctx.strokeStyle = cue.kind === 'switch' ? '#5ED6E0' : accentColor;
+  ctx.lineWidth = 2;
+
+  if (cue.kind === 'jump') {
+    // Subtle glowing floor takeoff chevron
+    ctx.beginPath();
+    ctx.moveTo(cue.x - 9, cue.y - 4);
+    ctx.lineTo(cue.x, cue.y - 13);
+    ctx.lineTo(cue.x + 9, cue.y - 4);
+    ctx.stroke();
+  } else if (cue.kind === 'switch') {
+    // Subtle cyan diamond pulse for instant Spider switch
+    ctx.beginPath();
+    ctx.moveTo(cue.x, cue.y - 16);
+    ctx.lineTo(cue.x + 7, cue.y - 9);
+    ctx.lineTo(cue.x, cue.y - 2);
+    ctx.lineTo(cue.x - 7, cue.y - 9);
+    ctx.closePath();
+    ctx.stroke();
+  } else {
+    // Downward chevron for permeable drop
+    ctx.beginPath();
+    ctx.moveTo(cue.x - 8, cue.y - 12);
+    ctx.lineTo(cue.x, cue.y - 4);
+    ctx.lineTo(cue.x + 8, cue.y - 12);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function renderAtmosphericMotes(
   ctx: CanvasRenderingContext2D,
   camX: number,
@@ -174,8 +267,8 @@ function renderAtmosphericMotes(
   elapsedTime: number,
   sampleX: number
 ): void {
-  const isFireSection = sampleX > 17600 && sampleX < 46200;
-  const isDreamOrCrystal = sampleX >= 4800 && sampleX <= 17600;
+  const isFireSection = sampleX > 25000 && sampleX < 65000;
+  const isDreamOrCrystal = sampleX >= 6800 && sampleX <= 25000;
   const color = isFireSection
     ? '#FB923C'
     : isDreamOrCrystal
@@ -184,100 +277,23 @@ function renderAtmosphericMotes(
 
   ctx.save();
   ctx.fillStyle = color;
-  const count = 18;
+  const count = 26;
   for (let i = 0; i < count; i++) {
     const seed = i * 97.3;
-    const speedX = isFireSection ? -42 : 12;
-    const speedY = isFireSection ? -58 : Math.sin(elapsedTime + seed) * 14;
-    const rx = ((seed * 17 + elapsedTime * speedX - camX * 0.45) % viewWidth + viewWidth) % viewWidth;
-    const ry = ((seed * 23 + elapsedTime * speedY) % viewHeight + viewHeight) % viewHeight;
-    const alpha = 0.25 + 0.35 * Math.sin(elapsedTime * 2.5 + seed);
+    const parallaxSpeed = i % 3 === 0 ? 1.25 : 0.65;
+    const speedX = isFireSection ? -80 : 18;
+    const speedY = isFireSection ? -72 : Math.sin(elapsedTime + seed) * 16;
+    const rx =
+      (((seed * 17 + elapsedTime * speedX - camX * parallaxSpeed) % viewWidth) + viewWidth) %
+      viewWidth;
+    const ry =
+      (((seed * 23 + elapsedTime * speedY) % viewHeight) + viewHeight) % viewHeight;
+    const alpha = 0.22 + 0.42 * Math.sin(elapsedTime * 2.8 + seed);
     ctx.globalAlpha = Math.max(0.08, alpha);
     ctx.beginPath();
-    ctx.arc(rx, ry, isFireSection ? 2.2 : 2.5, 0, Math.PI * 2);
+    ctx.arc(rx, ry, i % 3 === 0 ? 2.8 : 1.9, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.restore();
-}
-
-function renderPlatform(
-  ctx: CanvasRenderingContext2D,
-  plat: Platform,
-  stoneFill: string,
-  stoneEdge: string,
-  accentColor: string
-): void {
-  ctx.save();
-
-  if (plat.surface === 'permeable') {
-    const isCrystal = plat.kind === 'crystal_ledge';
-    const isMushroom = plat.kind === 'mushroom_cap';
-    const baseFill = isCrystal
-      ? 'rgba(94, 214, 224, 0.24)'
-      : isMushroom
-        ? 'rgba(139, 92, 246, 0.32)'
-        : 'rgba(217, 147, 56, 0.26)';
-    const railColor = isCrystal ? '#5ED6E0' : isMushroom ? '#7DD3FC' : '#E8A849';
-
-    ctx.fillStyle = baseFill;
-    ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
-
-    ctx.fillStyle = railColor;
-    ctx.fillRect(plat.x, plat.y, plat.width, 4);
-
-    ctx.strokeStyle = railColor;
-    ctx.globalAlpha = 0.65;
-    ctx.lineWidth = 2;
-    ctx.setLineDash([8, 6]);
-    ctx.beginPath();
-    ctx.moveTo(plat.x, plat.y + plat.height - 1);
-    ctx.lineTo(plat.x + plat.width, plat.y + plat.height - 1);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Pass-through downward chevrons
-    ctx.globalAlpha = 0.55;
-    ctx.lineWidth = 1.5;
-    for (let cx = plat.x + 28; cx < plat.x + plat.width - 20; cx += 64) {
-      ctx.beginPath();
-      ctx.moveTo(cx - 5, plat.y + 8);
-      ctx.lineTo(cx, plat.y + 13);
-      ctx.lineTo(cx + 5, plat.y + 8);
-      ctx.stroke();
-    }
-  } else {
-    ctx.fillStyle = stoneFill;
-    ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
-
-    // Stone brick lines
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.22)';
-    ctx.lineWidth = 1;
-    const step = 72;
-    const startX = Math.floor(plat.x / step) * step;
-    for (let sx = startX; sx < plat.x + plat.width; sx += step) {
-      if (sx <= plat.x) continue;
-      ctx.beginPath();
-      ctx.moveTo(sx, plat.y);
-      ctx.lineTo(sx, plat.y + plat.height);
-      ctx.stroke();
-    }
-
-    ctx.fillStyle = stoneEdge;
-    if (plat.kind === 'floor' || plat.kind === 'wall' || plat.kind === 'obstacle' || plat.kind === 'lower_platform') {
-      ctx.fillRect(plat.x, plat.y, plat.width, 5);
-    }
-    if (plat.kind === 'ceiling' || plat.kind === 'wall' || plat.kind === 'obstacle') {
-      ctx.fillRect(plat.x, plat.y + plat.height - 4, plat.width, 4);
-    }
-
-    if (plat.kind === 'obstacle') {
-      ctx.strokeStyle = accentColor;
-      ctx.globalAlpha = 0.45;
-      ctx.lineWidth = 2;
-      ctx.strokeRect(plat.x + 3, plat.y + 3, plat.width - 6, plat.height - 6);
-    }
-  }
-
   ctx.restore();
 }
 
@@ -295,7 +311,6 @@ function renderHazard(
     const tipY = isUp ? h.y : h.y + h.height;
     const midX = h.x + h.width * 0.5;
 
-    // Jagged natural stone/crystal spike silhouette
     ctx.fillStyle = '#334155';
     ctx.beginPath();
     ctx.moveTo(h.x, baseY);
@@ -306,7 +321,6 @@ function renderHazard(
     ctx.closePath();
     ctx.fill();
 
-    // Lit facet
     ctx.fillStyle = '#64748B';
     ctx.beginPath();
     ctx.moveTo(h.x + 2, baseY);
@@ -315,7 +329,6 @@ function renderHazard(
     ctx.closePath();
     ctx.fill();
 
-    // Subtle warning rim near tip
     ctx.strokeStyle = '#F87171';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
@@ -327,27 +340,25 @@ function renderHazard(
     const baseY = h.y + h.height;
     const boost = 1 + fireIntensityBoost * 0.35;
 
-    // Glowing ember coal bed
     ctx.fillStyle = '#7C2D12';
     ctx.fillRect(h.x, baseY - 10, h.width, 12);
     ctx.fillStyle = '#EA580C';
     ctx.fillRect(h.x + 4, baseY - 7, h.width - 8, 6);
 
-    // Warm surrounding fire glow
+    // Warm fire illumination cast onto neighboring rocks
     const glow = ctx.createRadialGradient(
       h.x + h.width * 0.5,
       baseY - 14,
-      8,
+      10,
       h.x + h.width * 0.5,
       baseY - 14,
-      h.width * 0.7
+      h.width * 0.9
     );
-    glow.addColorStop(0, 'rgba(251, 146, 60, 0.38)');
+    glow.addColorStop(0, 'rgba(251, 146, 60, 0.44)');
     glow.addColorStop(1, 'rgba(251, 146, 60, 0)');
     ctx.fillStyle = glow;
-    ctx.fillRect(h.x - 20, h.y - 30, h.width + 40, h.height + 35);
+    ctx.fillRect(h.x - 36, h.y - 45, h.width + 72, h.height + 55);
 
-    // Animated layered flames
     const tongueCount = Math.max(4, Math.floor(h.width / 22));
     const step = h.width / tongueCount;
     for (let i = 0; i < tongueCount; i++) {
@@ -355,7 +366,6 @@ function renderHazard(
       const flicker = Math.sin(elapsedTime * 13 + i * 2.1) * 7;
       const fh = (h.height + flicker) * boost;
 
-      // Outer orange flame
       ctx.fillStyle = '#F97316';
       ctx.beginPath();
       ctx.moveTo(fx - step * 0.55, baseY - 4);
@@ -364,7 +374,6 @@ function renderHazard(
       ctx.closePath();
       ctx.fill();
 
-      // Inner bright yellow core
       ctx.fillStyle = '#FDE047';
       ctx.beginPath();
       ctx.moveTo(fx - step * 0.28, baseY - 4);
@@ -391,7 +400,6 @@ function renderFallingRock(
   ctx.save();
 
   if (rock.state === 'idle') {
-    // Embedded ceiling boulder waiting to detach
     ctx.fillStyle = '#3B302C';
     ctx.fillRect(rock.x + 4, rock.y, rock.width - 8, rock.height * 0.65);
     ctx.restore();
@@ -399,9 +407,17 @@ function renderFallingRock(
   }
 
   if (rock.state === 'telegraph') {
-    // Shaking rock + warning dust & drop-line telegraph
-    const shakeX = Math.sin(elapsedTime * 55) * 3;
-    ctx.strokeStyle = 'rgba(248, 113, 113, 0.35)';
+    // Stage 1 & 2 of Collapse: glowing ceiling crack + shaking boulder + pebble trickle + drop zone line
+    const shakeX = Math.sin(elapsedTime * 58) * 3.5;
+    ctx.strokeStyle = 'rgba(251, 146, 60, 0.75)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(rock.x - 10, 70);
+    ctx.lineTo(rock.x + rock.width * 0.5, 86);
+    ctx.lineTo(rock.x + rock.width + 10, 70);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(248, 113, 113, 0.36)';
     ctx.setLineDash([6, 6]);
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -415,7 +431,6 @@ function renderFallingRock(
     return;
   }
 
-  // Falling rotated boulder
   drawBoulderShape(ctx, rock.x, rock.y, rock.width, rock.height, rock.rotation);
   ctx.restore();
 }
@@ -457,13 +472,13 @@ function renderExteriorExit(
   exitX: number,
   elapsedTime: number
 ): void {
-  const pulse = 0.8 + 0.2 * Math.sin(elapsedTime * 3.5);
+  const pulse = 0.82 + 0.18 * Math.sin(elapsedTime * 3.5);
   ctx.save();
-  const grad = ctx.createLinearGradient(exitX - 180, 0, exitX + 260, 0);
+  const grad = ctx.createLinearGradient(exitX - 240, 0, exitX + 360, 0);
   grad.addColorStop(0, 'rgba(254, 240, 138, 0)');
-  grad.addColorStop(0.55, `rgba(254, 240, 138, ${0.42 * pulse})`);
-  grad.addColorStop(1, `rgba(255, 251, 235, ${0.88 * pulse})`);
+  grad.addColorStop(0.55, `rgba(254, 240, 138, ${0.44 * pulse})`);
+  grad.addColorStop(1, `rgba(255, 251, 235, ${0.92 * pulse})`);
   ctx.fillStyle = grad;
-  ctx.fillRect(exitX - 180, 0, 520, 620);
+  ctx.fillRect(exitX - 240, 0, 680, 620);
   ctx.restore();
 }
