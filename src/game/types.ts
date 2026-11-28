@@ -102,6 +102,8 @@ export type AmbientPropKind =
   | 'home_hollow'
   | 'cavern_arch'
   | 'stalactite_cluster'
+  | 'luminous_pool'
+  | 'stone_rubble'
   | 'fg_rock'
   | 'fg_root';
 

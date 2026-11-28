@@ -1,22 +1,14 @@
 import type { BiomePalette, Platform } from './types';
 import {
-  ATLAS_RECTS,
-  PIXEL_SCALE,
-  drawTiledAtlasHorizontal,
-  drawTiledParallaxStrip,
-  getRegionLayerAssets,
-  snapPx,
+  type BridgeStyleKey,
+  drawTiledParallaxLayer,
+  drawTiledWorldHorizontal,
   worldAssets,
 } from './worldAssets';
 
-function hash1D(n: number): number {
-  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
-  return s - Math.floor(s);
-}
-
 /**
- * Layer 1 (Far Cavern Depth, parallax 0.20x):
- * Pixel-art seamless subterranean vaults, monoliths, and distant atmospheric glow
+ * Layer 1 (Far Cavern Depth, parallax 0.18x):
+ * Hand-drawn painterly cavern vaults, geological columns, distant arches, and glowing depths
  * crossfading smoothly across the 7 biomes of World 1.
  */
 export function renderFarCavernPlane(
@@ -36,25 +28,22 @@ export function renderFarCavernPlane(
   regionTransition: { currentIndex: number; nextIndex: number | null; blendT: number }
 ): void {
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true;
 
-  // Solid base tone behind far strip
   ctx.fillStyle = biome.bgTop;
   ctx.fillRect(0, 0, viewWidth, viewHeight);
 
-  const curLayer = getRegionLayerAssets(regionTransition.currentIndex);
-  const curImg = worldAssets.getReadyImage(curLayer.farKey);
-  const farScrollX = camX * 0.2;
+  const farScrollX = camX * 0.18;
+  const curStrip = worldAssets.farStrips[regionTransition.currentIndex];
 
-  if (curImg) {
-    drawTiledParallaxStrip(ctx, curImg, farScrollX, viewWidth, viewHeight, 1);
+  if (curStrip) {
+    drawTiledParallaxLayer(ctx, curStrip, farScrollX, viewWidth, viewHeight, 1);
     if (regionTransition.nextIndex !== null && regionTransition.blendT > 0.01) {
-      const nextLayer = getRegionLayerAssets(regionTransition.nextIndex);
-      const nextImg = worldAssets.getReadyImage(nextLayer.farKey);
-      if (nextImg && nextImg !== curImg) {
-        drawTiledParallaxStrip(
+      const nextStrip = worldAssets.farStrips[regionTransition.nextIndex];
+      if (nextStrip && nextStrip !== curStrip) {
+        drawTiledParallaxLayer(
           ctx,
-          nextImg,
+          nextStrip,
           farScrollX,
           viewWidth,
           viewHeight,
@@ -63,33 +52,29 @@ export function renderFarCavernPlane(
       }
     }
   } else {
-    // Stepped pixel fallback while PNG preloads
-    ctx.fillStyle = biome.bgBottom;
-    ctx.fillRect(0, snapPx(viewHeight * 0.45), viewWidth, viewHeight);
-    const span = 180;
-    const startSpan = Math.floor(farScrollX / span) * span;
-    ctx.fillStyle = biome.farSilhouette;
-    for (let x = startSpan - span; x < farScrollX + viewWidth + span; x += span) {
-      const sx = snapPx(x - farScrollX);
-      const r = hash1D(Math.round(x / span));
-      ctx.fillRect(sx, 0, span, snapPx(105 + r * 45));
-      ctx.fillRect(sx, snapPx(430 + r * 45), span, viewHeight);
-    }
+    const grad = ctx.createLinearGradient(0, 0, 0, viewHeight);
+    grad.addColorStop(0, biome.bgTop);
+    grad.addColorStop(1, biome.bgBottom);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, viewWidth, viewHeight);
   }
 
-  // Subtle pixel-dithered floor underglow in burning sections
-  if (sampleX > 25000 && sampleX < 66000) {
-    ctx.fillStyle = 'rgba(234, 88, 12, 0.12)';
-    ctx.fillRect(0, snapPx(viewHeight * 0.62), viewWidth, snapPx(viewHeight * 0.38));
+  // Subtle warm magma underglow across burning roots & collapsing tunnel
+  if (sampleX > 25500 && sampleX < 66500) {
+    const fireGlow = ctx.createLinearGradient(0, viewHeight * 0.56, 0, viewHeight);
+    fireGlow.addColorStop(0, 'rgba(249, 115, 22, 0)');
+    fireGlow.addColorStop(1, 'rgba(234, 88, 12, 0.16)');
+    ctx.fillStyle = fireGlow;
+    ctx.fillRect(0, viewHeight * 0.56, viewWidth, viewHeight * 0.44);
   }
 
   ctx.restore();
 }
 
 /**
- * Layer 2 (Midground Cavern Architecture, parallax 0.52x):
- * Pixel-art root arches, cracked pillars, crystal vaults, luminous mushroom silhouettes,
- * and collapsed stone passages.
+ * Layer 2 (Midground Cavern Architecture, parallax 0.48x):
+ * Hand-inked cavern arches, background roots, crystal clusters, giant glowing mushrooms,
+ * charred trunks, and masonry ribs.
  */
 export function renderMidCavernPlane(
   ctx: CanvasRenderingContext2D,
@@ -104,27 +89,25 @@ export function renderMidCavernPlane(
   },
   regionTransition: { currentIndex: number; nextIndex: number | null; blendT: number }
 ): void {
-  const midScrollX = camX * 0.52;
-  const curLayer = getRegionLayerAssets(regionTransition.currentIndex);
-  const curImg = worldAssets.getReadyImage(curLayer.midKey);
+  const midScrollX = camX * 0.48;
+  const curStrip = worldAssets.midStrips[regionTransition.currentIndex];
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true;
 
-  if (curImg) {
+  if (curStrip) {
     const curAlpha =
       regionTransition.nextIndex !== null && regionTransition.blendT > 0.01
-        ? 1 - regionTransition.blendT * 0.65
+        ? 1 - regionTransition.blendT * 0.55
         : 1;
-    drawTiledParallaxStrip(ctx, curImg, midScrollX, viewWidth, viewHeight, curAlpha);
+    drawTiledParallaxLayer(ctx, curStrip, midScrollX, viewWidth, viewHeight, curAlpha);
 
     if (regionTransition.nextIndex !== null && regionTransition.blendT > 0.01) {
-      const nextLayer = getRegionLayerAssets(regionTransition.nextIndex);
-      const nextImg = worldAssets.getReadyImage(nextLayer.midKey);
-      if (nextImg && nextImg !== curImg) {
-        drawTiledParallaxStrip(
+      const nextStrip = worldAssets.midStrips[regionTransition.nextIndex];
+      if (nextStrip && nextStrip !== curStrip) {
+        drawTiledParallaxLayer(
           ctx,
-          nextImg,
+          nextStrip,
           midScrollX,
           viewWidth,
           viewHeight,
@@ -133,25 +116,18 @@ export function renderMidCavernPlane(
       }
     }
   } else {
-    // Stepped pixel fallback while PNG preloads
-    const span = 420;
-    const startSpan = Math.floor(midScrollX / span) * span;
     ctx.fillStyle = biome.midRock;
-    ctx.globalAlpha = 0.7;
-    for (let x = startSpan - span; x < midScrollX + viewWidth + span; x += span) {
-      const sx = snapPx(x - midScrollX);
-      ctx.fillRect(sx, 0, 48, viewHeight);
-      ctx.fillRect(sx + 48, 0, 72, 96);
-    }
+    ctx.globalAlpha = 0.45;
+    ctx.fillRect(0, 0, viewWidth, 90);
   }
 
   ctx.restore();
 }
 
 /**
- * Layer 4 (Foreground Framing Layer, parallax 1.34x):
- * Crisp dark pixel silhouettes strictly along top/bottom viewport edges
- * so the creature and obstacles stay 100% unobstructed.
+ * Layer 4 (Foreground Framing Layer, parallax 1.32x):
+ * Organic dark inked roots, crystal tips, and cavern rock framing strictly along
+ * top (y <= 54) and bottom (y >= 662) viewport borders so gameplay remains unobstructed.
  */
 export function renderForegroundCavernPlane(
   ctx: CanvasRenderingContext2D,
@@ -161,25 +137,26 @@ export function renderForegroundCavernPlane(
   sampleX: number,
   regionIndex: number
 ): void {
-  const fgScrollX = camX * 1.34;
-  const fgLayer = getRegionLayerAssets(regionIndex);
-  const fgImg = worldAssets.getReadyImage(fgLayer.fgKey);
+  const fgScrollX = camX * 1.32;
+  const key: 'roots' | 'crystals' | 'tunnel' | 'fire' =
+    regionIndex <= 1
+      ? 'roots'
+      : regionIndex <= 3
+        ? 'crystals'
+        : regionIndex === 4
+          ? 'fire'
+          : 'tunnel';
+  const fgStrip = worldAssets.fgStrips.get(key);
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true;
 
-  if (fgImg) {
-    drawTiledParallaxStrip(ctx, fgImg, fgScrollX, viewWidth, viewHeight, 0.92);
+  if (fgStrip) {
+    drawTiledParallaxLayer(ctx, fgStrip, fgScrollX, viewWidth, viewHeight, 0.94);
   } else {
-    const span = 320;
-    const startSpan = Math.floor(fgScrollX / span) * span;
-    const isBurning = sampleX > 25000 && sampleX < 65000;
-    ctx.fillStyle = isBurning ? '#160B09' : '#080709';
-    for (let x = startSpan - span; x < fgScrollX + viewWidth + span; x += span) {
-      const sx = snapPx(x - fgScrollX);
-      ctx.fillRect(sx, 0, 140, 24);
-      ctx.fillRect(sx + 80, viewHeight - 30, 180, 30);
-    }
+    ctx.fillStyle = sampleX > 25500 && sampleX < 65000 ? '#140907' : '#090709';
+    ctx.fillRect(0, 0, viewWidth, 26);
+    ctx.fillRect(0, viewHeight - 30, viewWidth, 30);
   }
 
   ctx.restore();
@@ -187,8 +164,8 @@ export function renderForegroundCavernPlane(
 
 /**
  * Layer 3 (Main Playable Stage):
- * Renders World 1 platforms using crisp pixel-art tilesets while keeping
- * exact AABB collision boundaries 1:1 with physics.ts.
+ * Hand-drawn painterly terrain floors, ceilings, organic root/crystal/mushroom bridges,
+ * and beveled masonry blocks aligned 1:1 with exact AABB collision boundaries.
  */
 export function renderSculptedPlatform(
   ctx: CanvasRenderingContext2D,
@@ -200,45 +177,31 @@ export function renderSculptedPlatform(
   regionIndex: number
 ): void {
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true;
 
   if (plat.surface === 'permeable') {
-    const bridgesImg = worldAssets.getReadyImage('bridges_atlas');
-    const bridgeRect =
+    const bridgeKey: BridgeStyleKey =
       plat.kind === 'root_bridge'
-        ? ATLAS_RECTS.bridges.root_bridge
+        ? 'root_bridge'
         : plat.kind === 'crystal_ledge'
-          ? ATLAS_RECTS.bridges.crystal_ledge
+          ? 'crystal_ledge'
           : plat.kind === 'mushroom_cap'
-            ? ATLAS_RECTS.bridges.mushroom_cap
-            : ATLAS_RECTS.bridges.permeable;
+            ? 'mushroom_cap'
+            : 'permeable';
+    const bridgeStrip = worldAssets.bridgeStrips.get(bridgeKey);
 
-    if (bridgesImg) {
-      const renderHeight = Math.max(plat.height, bridgeRect.sh * 2);
-      drawTiledAtlasHorizontal(
-        ctx,
-        bridgesImg,
-        bridgeRect.sx,
-        bridgeRect.sy,
-        bridgeRect.sw,
-        bridgeRect.sh,
-        plat.x,
-        plat.y,
-        plat.width,
-        renderHeight,
-        2
-      );
-      // Crisp 3px pixel end-caps so floating bridges look anchored cleanly
-      ctx.fillStyle = '#0D090A';
-      ctx.fillRect(Math.floor(plat.x), Math.floor(plat.y), PIXEL_SCALE, Math.ceil(renderHeight - 3));
-      ctx.fillRect(
-        Math.ceil(plat.x + plat.width) - PIXEL_SCALE,
-        Math.floor(plat.y),
-        PIXEL_SCALE,
-        Math.ceil(renderHeight - 3)
-      );
+    if (bridgeStrip) {
+      const renderHeight = Math.max(plat.height, 26);
+      drawTiledWorldHorizontal(ctx, bridgeStrip, plat.x, plat.y, plat.width, renderHeight);
+
+      // Hand-inked rounded end caps anchoring floating platforms
+      ctx.fillStyle = '#120C0A';
+      ctx.beginPath();
+      ctx.roundRect(plat.x - 1, plat.y, 6, renderHeight - 3, 3);
+      ctx.roundRect(plat.x + plat.width - 5, plat.y, 6, renderHeight - 3, 3);
+      ctx.fill();
     } else {
-      ctx.fillStyle = '#4A2E1B';
+      ctx.fillStyle = '#4A2D1B';
       ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
       ctx.fillStyle = accentColor;
       ctx.fillRect(plat.x, plat.y, plat.width, 4);
@@ -249,151 +212,108 @@ export function renderSculptedPlatform(
   }
 
   if (plat.kind === 'floor' || plat.kind === 'lower_platform') {
-    const floorImg = worldAssets.getReadyImage('floor_tiles');
-    if (floorImg) {
-      const stripY = regionIndex * 40;
-      const tileH = 40 * PIXEL_SCALE;
+    const floorStrip = worldAssets.floorStrips[regionIndex] ?? worldAssets.floorStrips[0];
+    if (floorStrip) {
+      const drawH = Math.max(plat.height, floorStrip.height);
       ctx.save();
       ctx.beginPath();
-      ctx.rect(Math.floor(plat.x), Math.floor(plat.y), Math.ceil(plat.width), Math.ceil(plat.height));
+      ctx.roundRect(plat.x, plat.y, plat.width, plat.height, [4, 4, 0, 0]);
       ctx.clip();
-      drawTiledAtlasHorizontal(
-        ctx,
-        floorImg,
-        0,
-        stripY,
-        128,
-        40,
-        plat.x,
-        plat.y,
-        plat.width,
-        tileH,
-        PIXEL_SCALE
-      );
+      drawTiledWorldHorizontal(ctx, floorStrip, plat.x, plat.y, plat.width, drawH);
       ctx.restore();
 
-      // Pixel rim border on chasm cliffs & lower platforms
-      ctx.fillStyle = '#0B090C';
-      ctx.fillRect(Math.floor(plat.x), Math.floor(plat.y), PIXEL_SCALE, Math.ceil(plat.height));
-      ctx.fillRect(
-        Math.ceil(plat.x + plat.width) - PIXEL_SCALE,
-        Math.floor(plat.y),
-        PIXEL_SCALE,
-        Math.ceil(plat.height)
-      );
+      // Hand-inked cliff edges at gaps & lower platforms
+      ctx.strokeStyle = '#100A08';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(plat.x + 1, plat.y + plat.height);
+      ctx.lineTo(plat.x + 1, plat.y + 3);
+      ctx.lineTo(plat.x + plat.width - 1, plat.y + 3);
+      ctx.lineTo(plat.x + plat.width - 1, plat.y + plat.height);
       if (plat.kind === 'lower_platform') {
-        ctx.fillRect(
-          Math.floor(plat.x),
-          Math.ceil(plat.y + plat.height) - PIXEL_SCALE,
-          Math.ceil(plat.width),
-          PIXEL_SCALE
-        );
+        ctx.lineTo(plat.x + 1, plat.y + plat.height);
       }
+      ctx.stroke();
     } else {
       ctx.fillStyle = stoneFill;
       ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
       ctx.fillStyle = stoneEdge;
       ctx.fillRect(plat.x, plat.y, plat.width, 6);
     }
+
     ctx.restore();
     return;
   }
 
   if (plat.kind === 'ceiling') {
-    const ceilImg = worldAssets.getReadyImage('ceiling_tiles');
-    if (ceilImg) {
-      // Bottom 24 texels * 3 = 72px exact ceiling height, placing rock crust strictly at y=72
-      const stripY = regionIndex * 32 + 8;
-      drawTiledAtlasHorizontal(
-        ctx,
-        ceilImg,
-        0,
-        stripY,
-        128,
-        24,
-        plat.x,
-        plat.y,
-        plat.width,
-        plat.height,
-        PIXEL_SCALE
-      );
-      ctx.fillStyle = '#0B090C';
-      ctx.fillRect(Math.floor(plat.x), Math.floor(plat.y), PIXEL_SCALE, Math.ceil(plat.height));
-      ctx.fillRect(
-        Math.ceil(plat.x + plat.width) - PIXEL_SCALE,
-        Math.floor(plat.y),
-        PIXEL_SCALE,
-        Math.ceil(plat.height)
-      );
+    const ceilStrip = worldAssets.ceilStrips[regionIndex] ?? worldAssets.ceilStrips[0];
+    if (ceilStrip) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(plat.x, plat.y, plat.width, plat.height);
+      ctx.clip();
+      const offsetY = plat.y + plat.height - ceilStrip.height;
+      drawTiledWorldHorizontal(ctx, ceilStrip, plat.x, offsetY, plat.width, ceilStrip.height);
+      ctx.restore();
+
+      ctx.strokeStyle = '#100A08';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(plat.x + 1, plat.y);
+      ctx.lineTo(plat.x + 1, plat.y + plat.height - 1);
+      ctx.lineTo(plat.x + plat.width - 1, plat.y + plat.height - 1);
+      ctx.lineTo(plat.x + plat.width - 1, plat.y);
+      ctx.stroke();
     } else {
       ctx.fillStyle = stoneFill;
       ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
       ctx.fillStyle = stoneEdge;
       ctx.fillRect(plat.x, plat.y + plat.height - 6, plat.width, 6);
     }
+
     ctx.restore();
     return;
   }
 
-  // Solid obstacle / wall blocks
-  const bridgesImg = worldAssets.getReadyImage('bridges_atlas');
-  if (bridgesImg) {
-    const rect = ATLAS_RECTS.bridges.stone_block;
-    const blockW = rect.sw * 2;
-    const blockH = rect.sh * 2;
+  // Solid walls & obstacle masonry blocks
+  const tile = worldAssets.stoneBlockTile;
+  if (tile) {
     ctx.save();
     ctx.beginPath();
-    ctx.rect(Math.floor(plat.x), Math.floor(plat.y), Math.ceil(plat.width), Math.ceil(plat.height));
+    ctx.roundRect(plat.x, plat.y, plat.width, plat.height, 4);
     ctx.clip();
-    for (let y = Math.floor(plat.y); y < plat.y + plat.height; y += blockH) {
-      for (let x = Math.floor(plat.x); x < plat.x + plat.width; x += blockW) {
-        ctx.drawImage(
-          bridgesImg,
-          rect.sx,
-          rect.sy,
-          rect.sw,
-          rect.sh,
-          x,
-          y,
-          blockW,
-          blockH
-        );
+    const tw = tile.width;
+    const th = tile.height;
+    const startX = Math.floor(plat.x / tw) * tw;
+    const startY = Math.floor(plat.y / th) * th;
+    for (let y = startY; y < plat.y + plat.height; y += th) {
+      for (let x = startX; x < plat.x + plat.width; x += tw) {
+        ctx.drawImage(tile, x, y, tw, th);
       }
     }
     ctx.restore();
 
-    // Crisp 3px pixel outline + subtle biome highlight along collision edges
-    ctx.fillStyle = '#0B090C';
-    ctx.fillRect(Math.floor(plat.x), Math.floor(plat.y), Math.ceil(plat.width), PIXEL_SCALE);
-    ctx.fillRect(
-      Math.floor(plat.x),
-      Math.ceil(plat.y + plat.height) - PIXEL_SCALE,
-      Math.ceil(plat.width),
-      PIXEL_SCALE
-    );
-    ctx.fillRect(Math.floor(plat.x), Math.floor(plat.y), PIXEL_SCALE, Math.ceil(plat.height));
-    ctx.fillRect(
-      Math.ceil(plat.x + plat.width) - PIXEL_SCALE,
-      Math.floor(plat.y),
-      PIXEL_SCALE,
-      Math.ceil(plat.height)
-    );
+    // Crisp dark ink outline + directional top rim highlight
+    ctx.strokeStyle = '#100A08';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.roundRect(plat.x + 1, plat.y + 1, Math.max(2, plat.width - 2), Math.max(2, plat.height - 2), 4);
+    ctx.stroke();
 
-    ctx.fillStyle = stoneEdge;
-    ctx.fillRect(
-      Math.floor(plat.x) + PIXEL_SCALE,
-      Math.floor(plat.y) + PIXEL_SCALE,
-      Math.max(0, Math.ceil(plat.width) - PIXEL_SCALE * 2),
-      PIXEL_SCALE
-    );
+    ctx.strokeStyle = stoneEdge;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(plat.x + 5, plat.y + 3);
+    ctx.lineTo(plat.x + plat.width - 5, plat.y + 3);
+    ctx.stroke();
+
     if (worldXSample > 25500 && worldXSample < 66000) {
-      ctx.fillStyle = 'rgba(249, 115, 22, 0.35)';
-      ctx.fillRect(
-        Math.floor(plat.x) + PIXEL_SCALE,
-        Math.ceil(plat.y + plat.height) - PIXEL_SCALE * 2,
-        Math.max(0, Math.ceil(plat.width) - PIXEL_SCALE * 2),
-        PIXEL_SCALE
-      );
+      ctx.strokeStyle = 'rgba(249, 115, 22, 0.48)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(plat.x + 5, plat.y + plat.height - 3);
+      ctx.lineTo(plat.x + plat.width - 5, plat.y + plat.height - 3);
+      ctx.stroke();
     }
   } else {
     ctx.fillStyle = stoneFill;

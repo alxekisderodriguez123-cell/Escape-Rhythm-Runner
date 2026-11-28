@@ -46,6 +46,8 @@ export class GameEngine {
   private phase: GamePhase = 'INTRO_HOME';
   private phaseTimer = 0;
   private waitingForAudioStart = false;
+  private externalIntroActive = true;
+  private suppressTapUntil = 0;
   private introTremorCooldown = 0;
 
   private shakeTimer = 0;
@@ -101,6 +103,7 @@ export class GameEngine {
       () => {
         this.audio.unlock();
         if (this.waitingForAudioStart && this.audio.isMusicLoaded()) {
+          this.suppressTapUntil = performance.now() + 360;
           this.beginGameplay();
         }
       }
@@ -178,7 +181,48 @@ export class GameEngine {
     this.emitDebugSnapshot();
   }
 
+  public setExternalIntroActive(active: boolean): void {
+    this.externalIntroActive = active;
+  }
+
+  public unlockAudio(): void {
+    this.audio.unlock();
+    if (this.waitingForAudioStart && this.audio.isMusicLoaded()) {
+      this.beginGameplay();
+    } else {
+      this.emitDebugSnapshot();
+    }
+  }
+
+  public fallbackToCanvasIntro(): void {
+    this.externalIntroActive = false;
+    this.phase = 'INTRO_HOME';
+    this.phaseTimer = 0;
+    this.emitDebugSnapshot();
+  }
+
+  public completeExternalCinematic(fromSkip = false): void {
+    this.externalIntroActive = false;
+    this.audio.unlock();
+
+    if (fromSkip) {
+      this.skipIntroAndPlay();
+      return;
+    }
+
+    // Smooth brief darkness crossfade from the MP4 storyboard into the gameplay impact
+    this.phase = 'INTRO_DARKNESS';
+    this.phaseTimer = Math.max(0, GAME_CONFIG.INTRO_DARKNESS_DURATION - 0.45);
+    this.darknessAlpha = 0.72;
+    this.lastOutcome = 'Transición al colapso...';
+    if (!this.audio.isUnlocked() || !this.audio.isMusicLoaded()) {
+      this.waitingForAudioStart = true;
+    }
+    this.emitDebugSnapshot();
+  }
+
   public skipIntroAndPlay(): void {
+    this.externalIntroActive = false;
     this.audio.unlock();
     if (this.audio.isMusicLoaded()) {
       this.beginGameplay();
@@ -193,13 +237,14 @@ export class GameEngine {
   }
 
   public resetToGameplay(): void {
+    this.externalIntroActive = false;
     this.audio.unlock();
     this.audio.stopMusic();
     this.resetWorldObjects();
     this.beginGameplay();
   }
 
-  public replayFromIntro(): void {
+  public replayFromIntro(useExternalVideo = true): void {
     this.audio.stopMusic();
     this.resetWorldObjects();
     this.player = createInitialPlayer(this.world.introSpawnX, this.world.introSpawnY);
@@ -209,6 +254,7 @@ export class GameEngine {
     this.phaseTimer = 0;
     this.introTremorCooldown = 0;
     this.waitingForAudioStart = false;
+    this.externalIntroActive = useExternalVideo;
     this.shakeTimer = 0;
     this.fireIntensityBoost = 0;
     this.lightPulseAlpha = 0;
@@ -282,6 +328,7 @@ export class GameEngine {
     }
 
     if (this.phase !== 'PLAYING') return;
+    if (gesture.type === 'TAP' && performance.now() < this.suppressTapUntil) return;
 
     const musicTime = this.audio.getMusicTime();
 
@@ -395,23 +442,29 @@ export class GameEngine {
     this.updateEffects(frameDt);
 
     if (this.phase === 'INTRO_HOME') {
-      this.phaseTimer += frameDt;
-      this.player.animState = 'sleep';
-      this.player.tailPhase += frameDt * 2.2;
-      this.darknessAlpha = 0;
+      if (this.externalIntroActive) {
+        this.player.animState = 'sleep';
+        this.player.tailPhase += frameDt * 2.0;
+        this.darknessAlpha = 0;
+      } else {
+        this.phaseTimer += frameDt;
+        this.player.animState = 'sleep';
+        this.player.tailPhase += frameDt * 2.2;
+        this.darknessAlpha = 0;
 
-      // Scene 1: Slow peaceful drift across the underground root sanctuary
-      const panProgress = Math.min(1, this.phaseTimer / GAME_CONFIG.INTRO_HOME_DURATION);
-      this.camera.x = panProgress * 55;
+        // Scene 1: Slow peaceful drift across the underground root sanctuary
+        const panProgress = Math.min(1, this.phaseTimer / GAME_CONFIG.INTRO_HOME_DURATION);
+        this.camera.x = panProgress * 55;
 
-      if (this.phaseTimer >= GAME_CONFIG.INTRO_HOME_DURATION) {
-        this.phase = 'INTRO_UNEASE';
-        this.phaseTimer = 0;
-        this.introTremorCooldown = 0.7;
-        this.player.animState = 'wake';
-        this.lastOutcome = 'Escena 2 · Primeros indicios';
-        this.triggerCameraShake(0.3, 0.35);
-        this.audio.playTremor(0.35);
+        if (this.phaseTimer >= GAME_CONFIG.INTRO_HOME_DURATION) {
+          this.phase = 'INTRO_UNEASE';
+          this.phaseTimer = 0;
+          this.introTremorCooldown = 0.7;
+          this.player.animState = 'wake';
+          this.lastOutcome = 'Escena 2 · Primeros indicios';
+          this.triggerCameraShake(0.3, 0.35);
+          this.audio.playTremor(0.35);
+        }
       }
     } else if (this.phase === 'INTRO_UNEASE') {
       this.phaseTimer += frameDt;

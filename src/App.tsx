@@ -1,7 +1,10 @@
 import { Pause, Play, RotateCcw, SkipForward, Terminal, Volume2, VolumeX } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { GameEngine } from './game/engine';
 import type { DebugSnapshot, GestureType } from './game/types';
+
+const OPENING_CINEMATIC_URL =
+  '/assets/aistudio/hailuo-03_ESCAPE_RHYTHM_RUNNER_CINEMATIC_STORYBOARD_REFERENCE_Create_a_high-quality_cinema-0_f84fda96.mp4';
 
 const INITIAL_DEBUG: DebugSnapshot = {
   x: 245,
@@ -64,9 +67,23 @@ function formatMusicTime(sec: number): string {
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<GameEngine | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const [debugVisible, setDebugVisible] = useState(false);
   const [debug, setDebug] = useState<DebugSnapshot>(INITIAL_DEBUG);
+  const [showVideoCinematic, setShowVideoCinematic] = useState(true);
+  const [videoKey, setVideoKey] = useState(0);
+  const [videoAudioOn, setVideoAudioOn] = useState(false);
+
+  const releaseVideoDecoder = useCallback(() => {
+    const video = videoRef.current;
+    if (video) {
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    }
+    setShowVideoCinematic(false);
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -76,37 +93,116 @@ export default function App() {
       setDebug(snapshot);
     });
     engineRef.current = engine;
+    engine.setExternalIntroActive(true);
     engine.start();
 
     return () => {
+      releaseVideoDecoder();
       engine.destroy();
       engineRef.current = null;
     };
-  }, []);
+  }, [releaseVideoDecoder]);
+
+  const finishVideoCinematic = useCallback(
+    (fromSkip: boolean) => {
+      releaseVideoDecoder();
+      engineRef.current?.completeExternalCinematic(fromSkip);
+    },
+    [releaseVideoDecoder]
+  );
+
+  const handleVideoError = useCallback(() => {
+    releaseVideoDecoder();
+    engineRef.current?.fallbackToCanvasIntro();
+  }, [releaseVideoDecoder]);
+
+  const handleVideoTap = useCallback(() => {
+    engineRef.current?.unlockAudio();
+    const video = videoRef.current;
+    if (video && !debug.muted) {
+      video.muted = false;
+      setVideoAudioOn(true);
+    }
+  }, [debug.muted]);
+
+  const handleResetToGameplay = useCallback(() => {
+    releaseVideoDecoder();
+    engineRef.current?.resetToGameplay();
+  }, [releaseVideoDecoder]);
+
+  const handleReplayIntro = useCallback(() => {
+    setVideoAudioOn(debug.audioUnlocked && !debug.muted);
+    setVideoKey((k) => k + 1);
+    setShowVideoCinematic(true);
+    engineRef.current?.replayFromIntro(true);
+  }, [debug.audioUnlocked, debug.muted]);
+
+  const handleToggleMute = useCallback(() => {
+    engineRef.current?.toggleMute();
+    const video = videoRef.current;
+    if (video) {
+      const nextMuted = !debug.muted;
+      video.muted = nextMuted;
+      setVideoAudioOn(!nextMuted);
+    }
+  }, [debug.muted]);
 
   const stopCanvasPointer = (e: React.PointerEvent) => {
     e.stopPropagation();
   };
 
   const isIntroPhase =
+    showVideoCinematic ||
     debug.phase === 'INTRO_HOME' ||
     debug.phase === 'INTRO_UNEASE' ||
     debug.phase === 'INTRO_CATASTROPHE' ||
     debug.phase === 'INTRO_DARKNESS';
 
   const waitingAudioTap =
-    debug.phase === 'INTRO_DARKNESS' && (!debug.audioUnlocked || !debug.musicLoaded);
+    !showVideoCinematic &&
+    debug.phase === 'INTRO_DARKNESS' &&
+    (!debug.audioUnlocked || !debug.musicLoaded);
 
   return (
-    <main className="relative w-full h-dvh overflow-hidden bg-[#0b0e16] touch-none select-none">
+    <main className="relative w-full h-dvh overflow-hidden bg-[#0b090c] touch-none select-none">
       <canvas
         ref={canvasRef}
         className="block w-full h-full touch-none select-none cursor-pointer"
         aria-label="Escape: Rhythm Runner — Mundo 1: El Hogar Derrumbado"
       />
 
-      {/* Minimal narrative cue during 5-scene intro */}
-      {isIntroPhase && (
+      {/* Opening MP4 Cinematic Storyboard (disposed completely upon end/skip) */}
+      {showVideoCinematic && (
+        <div
+          onPointerDown={handleVideoTap}
+          className="fixed inset-0 z-10 flex items-center justify-center bg-black cursor-pointer"
+        >
+          <video
+            key={videoKey}
+            ref={videoRef}
+            src={OPENING_CINEMATIC_URL}
+            autoPlay
+            playsInline
+            muted={!videoAudioOn || debug.muted}
+            onEnded={() => finishVideoCinematic(false)}
+            onError={handleVideoError}
+            className="h-full w-full object-cover pointer-events-none"
+          />
+          <div className="pointer-events-none fixed inset-x-0 bottom-7 z-10 flex flex-col items-center gap-1 px-4 text-center">
+            <p className="text-xs font-medium tracking-wide text-amber-200/90 drop-shadow">
+              Mundo 1 · El Hogar Derrumbado
+            </p>
+            {(!debug.audioUnlocked || (!videoAudioOn && !debug.muted)) && (
+              <p className="text-[11px] text-slate-200/80 drop-shadow">
+                Toca la pantalla para activar el sonido
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Minimal narrative cue during Canvas intro / audio wait */}
+      {!showVideoCinematic && isIntroPhase && (
         <div className="pointer-events-none fixed inset-x-0 bottom-7 z-10 flex flex-col items-center gap-1.5 px-4 text-center">
           <p className="text-xs font-medium tracking-wide text-amber-200/90 drop-shadow">
             {debug.phase === 'INTRO_HOME' && 'Mundo 1 · El Hogar Derrumbado'}
@@ -126,7 +222,7 @@ export default function App() {
       )}
 
       {/* Subtle top progress hairline during active run */}
-      {(debug.phase === 'PLAYING' || debug.phase === 'PAUSED') && (
+      {!showVideoCinematic && (debug.phase === 'PLAYING' || debug.phase === 'PAUSED') && (
         <div className="pointer-events-none fixed top-0 inset-x-0 z-10 h-1 bg-slate-900/60">
           <div
             className="h-full bg-amber-400/90 transition-[width] duration-100"
@@ -154,14 +250,14 @@ export default function App() {
             <div className="mt-5 flex items-center justify-center gap-2.5">
               <button
                 type="button"
-                onClick={() => engineRef.current?.resetToGameplay()}
+                onClick={handleResetToGameplay}
                 className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950 transition-colors hover:bg-amber-400 whitespace-nowrap cursor-pointer"
               >
                 Jugar de nuevo
               </button>
               <button
                 type="button"
-                onClick={() => engineRef.current?.replayFromIntro()}
+                onClick={handleReplayIntro}
                 className="rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-medium text-slate-200 transition-colors hover:bg-slate-800 whitespace-nowrap cursor-pointer"
               >
                 Ver historia
@@ -175,7 +271,7 @@ export default function App() {
       {debugVisible && (
         <aside
           aria-label="Panel de depuración temporal"
-          className="pointer-events-none fixed top-3 left-3 z-10 w-68 rounded-lg border border-slate-700/70 bg-slate-950/80 px-3 py-2.5 text-xs text-slate-200 backdrop-blur-sm font-mono tabular-nums"
+          className="pointer-events-none fixed top-3 left-3 z-20 w-68 rounded-lg border border-slate-700/70 bg-slate-950/80 px-3 py-2.5 text-xs text-slate-200 backdrop-blur-sm font-mono tabular-nums"
         >
           <div className="mb-1.5 flex items-center justify-between border-b border-slate-800 pb-1 text-[11px] font-semibold tracking-wide text-amber-400">
             <span>DEPURACIÓN · MUNDO 1</span>
@@ -233,7 +329,11 @@ export default function App() {
         {isIntroPhase && (
           <button
             type="button"
-            onClick={() => engineRef.current?.skipIntroAndPlay()}
+            onClick={() =>
+              showVideoCinematic
+                ? finishVideoCinematic(true)
+                : engineRef.current?.skipIntroAndPlay()
+            }
             title="Saltar presentación"
             className="flex h-9 items-center gap-1 rounded-md px-2.5 text-xs font-medium text-amber-300 transition-colors hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
           >
@@ -270,7 +370,7 @@ export default function App() {
 
         <button
           type="button"
-          onClick={() => engineRef.current?.resetToGameplay()}
+          onClick={handleResetToGameplay}
           title="Reiniciar carrera"
           aria-label="Reiniciar carrera"
           className="flex h-9 w-9 items-center justify-center rounded-md text-slate-300 transition-colors hover:bg-slate-800 hover:text-white cursor-pointer"
@@ -280,7 +380,7 @@ export default function App() {
 
         <button
           type="button"
-          onClick={() => engineRef.current?.toggleMute()}
+          onClick={handleToggleMute}
           title={debug.muted ? 'Activar audio' : 'Silenciar audio'}
           aria-label={debug.muted ? 'Activar audio' : 'Silenciar audio'}
           className="flex h-9 w-9 items-center justify-center rounded-md text-slate-300 transition-colors hover:bg-slate-800 hover:text-white cursor-pointer"

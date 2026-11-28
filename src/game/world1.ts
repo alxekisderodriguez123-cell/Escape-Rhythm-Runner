@@ -22,36 +22,36 @@ function xAtTime(sec: number): number {
 }
 
 /**
- * Cohesive geological evolution across the same subterranean cavern system:
- * Warm earthen root sanctuary -> cracked ruins -> deeper crystal & water passages ->
- * root fires & glowing fissures -> collapsing stone tunnels -> sunlit exterior breach.
+ * Cohesive geological evolution across the 7 regions of World 1:
+ * Warm sanctuary of roots & amber glow -> fractured ruins -> mineral crystal passages ->
+ * bioluminescent dream cave -> burning subterranean roots -> collapsing stone tunnel -> sunlit escape.
  */
 const BIOMES: BiomePalette[] = [
   {
     sectionId: 'HOME',
     name: 'Escena · Estancia Inicial',
     startX: 0,
-    bgTop: '#191410',
-    bgBottom: '#292017',
-    farSilhouette: '#211912',
-    midRock: '#2C2219',
-    stoneFill: '#362A20',
-    stoneEdge: '#735B44',
-    ambientGlow: 'rgba(245, 194, 92, 0.16)',
-    accentColor: '#E8A849',
+    bgTop: '#16100C',
+    bgBottom: '#2B1F15',
+    farSilhouette: '#211811',
+    midRock: '#2F2016',
+    stoneFill: '#3A281C',
+    stoneEdge: '#78964B',
+    ambientGlow: 'rgba(245, 194, 92, 0.18)',
+    accentColor: '#F59E0B',
     darkness: 0.08,
   },
   {
     sectionId: 'FIRST_COLLAPSE',
     name: 'Sección 2 · El Primer Derrumbe',
     startX: xAtTime(0.0),
-    bgTop: '#1A1412',
-    bgBottom: '#2A1E19',
-    farSilhouette: '#221814',
-    midRock: '#2E221D',
-    stoneFill: '#352822',
-    stoneEdge: '#755748',
-    ambientGlow: 'rgba(232, 140, 73, 0.14)',
+    bgTop: '#18120F',
+    bgBottom: '#33241B',
+    farSilhouette: '#241914',
+    midRock: '#31231C',
+    stoneFill: '#392B22',
+    stoneEdge: '#8C7059',
+    ambientGlow: 'rgba(232, 140, 73, 0.16)',
     accentColor: '#E88B49',
     darkness: 0.12,
   },
@@ -59,13 +59,13 @@ const BIOMES: BiomePalette[] = [
     sectionId: 'CRYSTAL_PASSAGES',
     name: 'Sección 3 · Pasajes Cristalinos',
     startX: xAtTime(15.45),
-    bgTop: '#141522',
-    bgBottom: '#222134',
-    farSilhouette: '#1A1A29',
-    midRock: '#262538',
-    stoneFill: '#2F2C3D',
-    stoneEdge: '#666B8A',
-    ambientGlow: 'rgba(94, 214, 224, 0.16)',
+    bgTop: '#101220',
+    bgBottom: '#1F2038',
+    farSilhouette: '#171729',
+    midRock: '#23233A',
+    stoneFill: '#27293D',
+    stoneEdge: '#68B4C4',
+    ambientGlow: 'rgba(94, 214, 224, 0.18)',
     accentColor: '#5ED6E0',
     darkness: 0.16,
   },
@@ -73,13 +73,13 @@ const BIOMES: BiomePalette[] = [
     sectionId: 'DREAM_CAVE',
     name: 'Sección 4 · La Cueva del Sueño',
     startX: xAtTime(38.0),
-    bgTop: '#111824',
-    bgBottom: '#1C2638',
-    farSilhouette: '#161E2C',
-    midRock: '#212B3D',
-    stoneFill: '#2A3342',
-    stoneEdge: '#5B758A',
-    ambientGlow: 'rgba(56, 189, 248, 0.18)',
+    bgTop: '#0C1422',
+    bgBottom: '#15253B',
+    farSilhouette: '#121D2E',
+    midRock: '#1B2940',
+    stoneFill: '#212D3F',
+    stoneEdge: '#60A5CA',
+    ambientGlow: 'rgba(56, 189, 248, 0.2)',
     accentColor: '#7DD3FC',
     darkness: 0.2,
   },
@@ -87,13 +87,13 @@ const BIOMES: BiomePalette[] = [
     sectionId: 'BURNING_ROOTS',
     name: 'Sección 5 · Las Raíces Incendiadas',
     startX: xAtTime(59.75),
-    bgTop: '#1C110E',
-    bgBottom: '#301711',
-    farSilhouette: '#24130F',
-    midRock: '#2E1A15',
-    stoneFill: '#33201B',
-    stoneEdge: '#80452E',
-    ambientGlow: 'rgba(249, 115, 22, 0.22)',
+    bgTop: '#1A0D0A',
+    bgBottom: '#3C180E',
+    farSilhouette: '#24100C',
+    midRock: '#2B130F',
+    stoneFill: '#2C1814',
+    stoneEdge: '#C2592B',
+    ambientGlow: 'rgba(249, 115, 22, 0.24)',
     accentColor: '#FB923C',
     darkness: 0.18,
   },
@@ -101,13 +101,13 @@ const BIOMES: BiomePalette[] = [
     sectionId: 'COLLAPSING_TUNNEL',
     name: 'Sección 6 · El Túnel en Colapso',
     startX: xAtTime(102.5),
-    bgTop: '#161010',
-    bgBottom: '#261816',
-    farSilhouette: '#1E1413',
-    midRock: '#291C1B',
-    stoneFill: '#2F2220',
-    stoneEdge: '#724D45',
-    ambientGlow: 'rgba(239, 68, 68, 0.18)',
+    bgTop: '#140E0E',
+    bgBottom: '#261817',
+    farSilhouette: '#1B1212',
+    midRock: '#251B1A',
+    stoneFill: '#2D2120',
+    stoneEdge: '#7C5A52',
+    ambientGlow: 'rgba(239, 68, 68, 0.2)',
     accentColor: '#F87171',
     darkness: 0.24,
   },
@@ -115,13 +115,13 @@ const BIOMES: BiomePalette[] = [
     sectionId: 'FINAL_ESCAPE',
     name: 'Sección 7 · Escape al Exterior',
     startX: xAtTime(133.6),
-    bgTop: '#211813',
-    bgBottom: '#3E291A',
-    farSilhouette: '#2E2017',
-    midRock: '#38271C',
-    stoneFill: '#3B2B20',
-    stoneEdge: '#A67A4E',
-    ambientGlow: 'rgba(251, 191, 36, 0.24)',
+    bgTop: '#241A12',
+    bgBottom: '#4C331D',
+    farSilhouette: '#342316',
+    midRock: '#3D2A1B',
+    stoneFill: '#3E2E21',
+    stoneEdge: '#C29157',
+    ambientGlow: 'rgba(251, 191, 36, 0.26)',
     accentColor: '#FBBF24',
     darkness: 0.08,
   },
@@ -164,23 +164,42 @@ function buildWorld1(): WorldDefinition {
     });
   };
 
-  const addSpikeUp = (x: number, baseY = 620, width = 44, height = 46) => {
+  const addCueAtX = (x: number, kind: BeatCueMarker['kind'], y = 620) => {
+    const timeSec = Math.max(0, (x - START_X) / SPEED);
+    beatCues.push({
+      id: `cue-${cueId++}`,
+      x: Math.round(x),
+      y,
+      time: timeSec,
+      kind,
+    });
+  };
+
+  const addSpikeUp = (x: number, baseY = 620, width = 46, height = 46) => {
     hazards.push({ id: `h-${hId++}`, x, y: baseY - height, width, height, kind: 'spike_up' });
   };
 
-  const addSpikeDown = (x: number, topY = 72, width = 46, height = 58) => {
+  const addSpikeDown = (x: number, topY = 72, width = 46, height = 60) => {
     hazards.push({ id: `h-${hId++}`, x, y: topY, width, height, kind: 'spike_down' });
   };
 
   const addFireBed = (x: number, baseY = 620, width = 135, height = 44) => {
-    hazards.push({ id: `h-${hId++}`, x, y: baseY - height, width, height, kind: 'fire_bed', intensity: 1 });
+    hazards.push({
+      id: `h-${hId++}`,
+      x,
+      y: baseY - height,
+      width,
+      height,
+      kind: 'fire_bed',
+      intensity: 1,
+    });
   };
 
   const addMagmaCrack = (x: number, baseY = 620, width = 115) => {
     hazards.push({ id: `h-${hId++}`, x, y: baseY - 12, width, height: 18, kind: 'magma_crack' });
   };
 
-  // Multi-scale collapsing boulders: triggerLeadPx calibrated to 430 px/s (~0.62s telegraph = ~266px + flight)
+  // Multi-scale collapsing boulders: triggerLeadPx calibrated to 430 px/s (~0.58s telegraph + fall)
   const addRock = (
     x: number,
     targetY: number,
@@ -260,14 +279,14 @@ function buildWorld1(): WorldDefinition {
   // =========================================================================
   const floorGaps: Array<[number, number]> = [
     [9400, 9710],   // Crystal chasm 1 (bridge/ceiling)
-    [14250, 14560], // Crystal chasm 2 (ceiling switch)
-    [21100, 21440], // Dream Cave glowing pool chasm
-    [31300, 31640], // Burning Roots magma chasm
-    [38800, 39140], // Burning Roots twin chasm
-    [48600, 48960], // Collapsing tunnel pit
-    [54300, 54660], // Collapsing tunnel chasm
-    [62500, 62840], // Final escape chasm
-    [66600, 66940], // Final climb chasm
+    [14250, 14560], // Crystal chasm 2 (bridge + overhead obstacle)
+    [21100, 21440], // Dream Cave glowing pool chasm (mushroom cap bridge)
+    [31300, 31640], // Burning Roots magma chasm (Spider ceiling crossing)
+    [38800, 39140], // Burning Roots twin chasm (root bridge)
+    [48600, 48960], // Collapsing tunnel pit (Spider ceiling crossing)
+    [54300, 54660], // Collapsing tunnel chasm (root bridge + ceiling block)
+    [62500, 62840], // Final escape chasm (crystal ledge)
+    [66600, 66940], // Final climb chasm (Spider ceiling crossing)
   ];
 
   let cursor = 0;
@@ -280,7 +299,7 @@ function buildWorld1(): WorldDefinition {
   const ceilingGaps: Array<[number, number]> = [
     [0, 520],       // Home sunbeam skylight
     [19100, 19750], // Dream Cave waterfall shaft
-    [68900, 70600], // Final exterior sunlight opening!
+    [68900, 70600], // Final exterior sunlight opening
   ];
 
   cursor = 0;
@@ -295,7 +314,7 @@ function buildWorld1(): WorldDefinition {
   }
 
   // =========================================================================
-  // ESTANCIA INICIAL & PRIMER DERRUMBE (x: 0 .. 7,124 | 0s .. 15.45s)
+  // REGIÓN 1 & 2: ESTANCIA INICIAL & PRIMER DERRUMBE (x: 0 .. 7,124 | 0s .. 15.45s)
   // =========================================================================
   zones.push({
     x: 520,
@@ -303,7 +322,7 @@ function buildWorld1(): WorldDefinition {
     subtitle: 'Escapa del colapso subterráneo',
   });
 
-  // Rich sanctuary architecture for the 16.5s 5-scene intro
+  // Rich sanctuary architecture matching MP4 opening storyboard
   addProp('sunbeam', 45, 0, 420, 620, 'far');
   addProp('cavern_arch', 360, 72, 260, 548, 'far');
   addProp('home_hollow', 155, 345, 290, 280, 'mid');
@@ -313,317 +332,390 @@ function buildWorld1(): WorldDefinition {
   addProp('giant_root', 395, 50, 230, 370, 'mid', { flipX: true });
   addProp('glow_mushroom', 125, 562, 42, 58, 'mid', { colorVariant: 0 });
   addProp('glow_mushroom', 450, 568, 38, 52, 'mid', { colorVariant: 0 });
-  addProp('crystal_cluster', 610, 550, 74, 70, 'mid', { colorVariant: 3 }); // warm amber home crystal
+  addProp('crystal_cluster', 610, 550, 74, 70, 'mid', { colorVariant: 3 });
+  addProp('stone_rubble', 740, 586, 86, 36, 'mid');
   addProp('hanging_vine', 290, 35, 95, 180, 'near');
   addProp('hanging_vine', 515, 30, 80, 150, 'near');
 
-  // Rhythm-aligned intro obstacles (132.4 BPM beats)
-  // Beat 4 (2.46s -> x=1539): first single spike with beat jump cue 140px ahead
-  addBeatCue(beatTime(4), 'jump');
-  addSpikeUp(xAtTime(beatTime(4)) + 110);
-  addProp('wall_crack', 1320, 140, 150, 260, 'far');
-  addProp('stalactite_cluster', 1750, 72, 160, 95, 'mid');
+  // Abundant environmental storytelling across First Collapse (900..7050)
+  for (let x = 950; x < 7000; x += 480) {
+    const idx = Math.round(x / 480);
+    if (idx % 3 === 0) addProp('cavern_arch', x, 72, 280, 548, 'far');
+    if (idx % 2 === 0) {
+      addProp('giant_root', x + 40, 72, 175, 320, 'mid', { flipX: idx % 4 === 0 });
+      addProp('stone_rubble', x + 160, 586, 82, 36, 'mid');
+    } else {
+      addProp('ruin_pillar', x + 70, 220, 64, 400, 'far');
+      addProp('wall_crack', x + 190, 110, 165, 290, 'far');
+    }
+    if (idx % 3 === 1) {
+      addProp('stalactite_cluster', x + 120, 72, 165, 96, 'mid');
+      addProp('hanging_vine', x + 260, 72, 85, 155, 'near');
+    }
+    if (idx % 4 === 2) {
+      addProp('glow_mushroom', x + 220, 565, 44, 56, 'mid', { colorVariant: 0 });
+    }
+  }
 
-  // Beat 10 (5.18s -> x=2707): permeable root bridge + lower spike
+  // Beat 4: Intro jump over spike
+  addBeatCue(beatTime(4), 'jump');
+  addSpikeUp(xAtTime(beatTime(4)) + 115);
+
+  // Beat 10: Permeable root bridge + spike underneath (safe top OR jump below)
   addBeatCue(beatTime(10), 'jump');
   addPlat(xAtTime(beatTime(10)) + 90, 515, 520, 18, 'permeable', 'root_bridge');
   addSpikeUp(xAtTime(beatTime(11)) + 95);
-  addProp('giant_root', 2740, 72, 180, 310, 'far');
 
-  // Beat 17 (8.35s -> x=4070): solid low stone block + ceiling switch cue
+  // Beat 17: Introduces Spider Gravity Switch over a solid stone barrier, then return
   addBeatCue(beatTime(17), 'switch');
-  addPlat(xAtTime(beatTime(17)) + 160, 545, 86, 75, 'solid', 'obstacle');
+  addPlat(xAtTime(beatTime(17)) + 165, 542, 88, 78, 'solid', 'obstacle');
   addBeatCue(beatTime(20), 'switch', 72);
-  addSpikeDown(xAtTime(beatTime(21)) + 90, 72, 48, 64);
+  addSpikeDown(xAtTime(beatTime(21)) + 100, 72, 48, 62);
 
-  // Beat 25 (11.98s -> x=5630): elevated root bridge, ambient collapse pebble & first telegraphed falling rock
+  // Beat 25: Elevated root bridge + Sequence E ambient collapse + telegraphed falling boulder
   addBeatCue(beatTime(25), 'jump');
-  addPlat(xAtTime(beatTime(25)) + 95, 515, 440, 18, 'permeable', 'root_bridge');
-  addRock(4850, 620, 44, 42, 320, false, 0.85, 0.45);
-  addProp('cavern_arch', 5750, 72, 300, 548, 'far');
+  addPlat(xAtTime(beatTime(25)) + 95, 515, 460, 18, 'permeable', 'root_bridge');
+  addRock(4860, 620, 44, 42, 320, false, 0.85, 0.45);
   addRock(xAtTime(beatTime(29)), 620, 62, 58, 340, true, 1.0);
   addSpikeUp(xAtTime(beatTime(32)));
 
   // =========================================================================
-  // SECCIÓN 3: PASAJES CRISTALINOS (x: 7,124 .. 16,820 | 15.45s .. 38.0s)
+  // REGIÓN 3: PASAJES CRISTALINOS (x: 7,124 .. 16,820 | 15.45s .. 38.0s)
   // =========================================================================
   zones.push({
     x: xAtTime(15.6),
     title: 'PASAJES CRISTALINOS',
-    subtitle: 'Formaciones minerales, cascadas y pasajes suspendidos',
+    subtitle: 'Formaciones minerales, cascadas y cambios de gravedad',
   });
 
-  // Irregular geological crystal clusters embedded into walls/floor/ceiling + waterfalls
-  const crystalAnchorSpecs: Array<[number, number, number, number, number, boolean]> = [
-    [7280, 495, 115, 125, 0, false],
-    [7410, 540, 75, 80, 2, false],
-    [8120, 72, 130, 120, 1, true],
-    [8950, 510, 95, 110, 2, false],
-    [9980, 72, 115, 135, 0, true],
-    [10650, 485, 130, 135, 1, false],
-    [11820, 72, 95, 105, 2, true],
-    [12540, 505, 110, 115, 0, false],
-    [13620, 72, 125, 125, 1, true],
-    [15150, 490, 120, 130, 2, false],
-    [16080, 72, 110, 115, 0, true],
-  ];
-  for (const [cx, cy, cw, ch, cv, inv] of crystalAnchorSpecs) {
-    addProp('crystal_cluster', cx, cy, cw, ch, 'mid', { colorVariant: cv, inverted: inv });
+  for (let x = 7200; x < 16700; x += 440) {
+    const idx = Math.round(x / 440);
+    const cv = idx % 3;
+    if (idx % 2 === 0) {
+      addProp('crystal_cluster', x, 495, 115, 125, 'mid', { colorVariant: cv, inverted: false });
+    } else {
+      addProp('crystal_cluster', x + 80, 72, 120, 118, 'mid', { colorVariant: cv, inverted: true });
+    }
+    if (idx % 4 === 0) {
+      addProp('cavern_arch', x + 160, 72, 320, 548, 'far');
+      addProp('stone_rubble', x + 230, 586, 86, 36, 'mid');
+    }
+    if (idx % 5 === 2) {
+      addProp('waterfall', x + 200, 72, 105, 548, 'far');
+      addProp('luminous_pool', x + 150, 592, 200, 32, 'mid');
+    }
+    if (idx % 3 === 1) {
+      addProp('stalactite_cluster', x + 260, 72, 150, 92, 'mid');
+    }
   }
-  addProp('waterfall', 8520, 72, 105, 548, 'far');
-  addProp('waterfall', 12950, 72, 120, 548, 'far');
-  addProp('waterfall', 15750, 72, 90, 548, 'far');
-  addProp('cavern_arch', 10200, 72, 340, 548, 'far');
 
-  // Beat-synced crystal obstacles (starts at 15.45s drop!)
+  // Drop opening rhythm: twin rhythmic crystal spikes
   addBeatCue(beatTime(34), 'jump');
   addSpikeUp(xAtTime(beatTime(34)) + 115);
   addBeatCue(beatTime(38), 'jump');
   addSpikeUp(xAtTime(beatTime(38)) + 115);
 
+  // Sequence A1: Floor -> Ceiling -> Floor Spider cadence
   addBeatCue(beatTime(41), 'switch');
-  addSpikeDown(xAtTime(beatTime(43)) + 60, 72, 48, 64);
+  addSpikeUp(xAtTime(beatTime(41)) + 145);
+  addBeatCue(beatTime(43), 'switch', 72);
+  addSpikeDown(xAtTime(beatTime(44)) + 45, 72, 48, 62);
 
-  // Chasm 1 (9400..9710): Permeable crystal bridge + ceiling switch (cue ahead of takeoff)
-  addBeatCue(beatTime(43), 'jump');
-  addPlat(9340, 510, 420, 18, 'permeable', 'crystal_ledge');
-  addSpikeDown(9530, 72, 48, 60);
+  // Chasm 1 (9400..9710): Elevated crystal ledge across abyss + safe landing runway
+  addCueAtX(9220, 'jump');
+  addPlat(9320, 510, 480, 18, 'permeable', 'crystal_ledge');
+  addSpikeDown(9950, 72, 48, 58);
 
-  // Multi-height crystal platforms with wall forcing drop-through
-  addBeatCue(beatTime(50), 'jump');
-  addPlat(10420, 515, 480, 18, 'permeable', 'crystal_ledge');
-  addPlat(10820, 410, 540, 18, 'permeable', 'crystal_ledge');
-  addPlat(11240, 250, 62, 160, 'solid', 'wall');
-  addBeatCue(beatTime(53), 'drop', 410);
-  addSpikeUp(11120);
+  // Sequence B1: Permeable trap vs safe drop-through
+  // Top platform leads into a solid wall at 11260; safe drop window [10820..11100] lands before floor spike at 11290
+  addCueAtX(10300, 'jump');
+  addPlat(10420, 515, 520, 18, 'permeable', 'crystal_ledge');
+  addPlat(10820, 412, 560, 18, 'permeable', 'crystal_ledge');
+  addPlat(11260, 232, 64, 180, 'solid', 'wall');
+  addCueAtX(10930, 'drop', 412);
+  addSpikeUp(11560);
 
-  // Dual-tier crystal step & ceiling spire
-  addPlat(12150, 558, 220, 62, 'solid', 'lower_platform');
-  addPlat(12150, 445, 220, 18, 'permeable', 'crystal_ledge');
-  addSpikeDown(12550, 72, 48, 62);
+  // Sequence A2: Rapid Spider surface alternation
+  addPlat(11880, 558, 220, 62, 'solid', 'lower_platform');
+  addPlat(11880, 448, 220, 18, 'permeable', 'crystal_ledge');
+  addCueAtX(12340, 'switch');
+  addSpikeUp(12510);
+  addCueAtX(12720, 'switch', 72);
+  addSpikeDown(12900, 72, 48, 64);
+  addCueAtX(13120, 'switch');
+  addSpikeUp(13300);
+  addCueAtX(13520, 'switch', 72);
+  addSpikeDown(13720, 72, 48, 64);
 
-  // Alternating floor & ceiling Spider cadence
-  addBeatCue(beatTime(58), 'switch');
-  addSpikeUp(xAtTime(beatTime(58)) + 120);
-  addBeatCue(beatTime(61), 'switch', 72);
-  addSpikeDown(xAtTime(beatTime(61)) + 120, 72, 48, 66);
-  addBeatCue(beatTime(64), 'switch');
-  addSpikeUp(xAtTime(beatTime(64)) + 120);
+  // Chasm 2 (14250..14560): Crystal ledge + upper solid bridge block
+  addCueAtX(14060, 'jump');
+  addPlat(14160, 515, 480, 18, 'permeable', 'crystal_ledge');
+  addPlat(14300, 325, 220, 38, 'solid', 'obstacle');
 
-  // Chasm 2 (14250..14560): crystal bridge + mid-air stone block route
-  addBeatCue(beatTime(68), 'jump');
-  addPlat(14200, 520, 410, 18, 'permeable', 'crystal_ledge');
-  addPlat(14300, 345, 220, 38, 'solid', 'obstacle');
-  addBeatCue(beatTime(74), 'jump');
-  addSpikeUp(15320);
-  addRock(16180, 620, 66, 62, 345, true, 1.1);
+  // Late crystal corridor + telegraphed collapse
+  addCueAtX(14980, 'jump');
+  addSpikeUp(15120);
+  addCueAtX(15520, 'switch');
+  addSpikeUp(15690);
+  addCueAtX(15890, 'switch', 72);
+  addRock(16240, 620, 68, 64, 345, true, 1.15);
 
   // =========================================================================
-  // SECCIÓN 4: LA CUEVA DEL SUEÑO (x: 16,820 .. 26,173 | 38.0s .. 59.75s)
+  // REGIÓN 4: LA CUEVA DEL SUEÑO (x: 16,820 .. 26,173 | 38.0s .. 59.75s)
   // =========================================================================
   zones.push({
     x: xAtTime(38.2),
     title: 'LA CUEVA DEL SUEÑO',
-    subtitle: 'Grutas profundas, cascadas y hongos luminosos',
+    subtitle: 'Grutas profundas, cascadas y hongos bioluminiscentes',
   });
 
   addProp('waterfall', 19320, 0, 210, 620, 'far');
-  const mushroomSpots: Array<[number, number, number, number, number]> = [
-    [17250, 425, 140, 195, 1],
-    [17960, 500, 96, 120, 2],
-    [18780, 440, 130, 180, 1],
-    [20350, 485, 110, 135, 2],
-    [22100, 430, 135, 190, 1],
-    [23450, 495, 105, 125, 2],
-    [24450, 450, 125, 170, 1],
-  ];
-  for (const [mx, my, mw, mh, mv] of mushroomSpots) {
-    addProp('glow_mushroom', mx, my, mw, mh, 'mid', { colorVariant: mv });
+  addProp('luminous_pool', 19220, 590, 340, 34, 'mid');
+
+  for (let x = 16950; x < 26000; x += 420) {
+    const idx = Math.round(x / 420);
+    const mv = idx % 2 === 0 ? 1 : 2;
+    if (idx % 2 === 0) {
+      addProp('glow_mushroom', x, 435 + (idx % 3) * 26, 130, 185 - (idx % 3) * 26, 'mid', {
+        colorVariant: mv,
+        flipX: idx % 4 === 0,
+      });
+    } else {
+      addProp('crystal_cluster', x + 90, 515, 92, 105, 'mid', { colorVariant: 2 });
+    }
+    if (idx % 3 === 1) {
+      addProp('stalactite_cluster', x + 60, 72, 185, 110, 'mid');
+      addProp('luminous_pool', x + 120, 594, 195, 28, 'mid');
+    }
+    if (idx % 4 === 0) {
+      addProp('cavern_arch', x + 180, 72, 330, 548, 'far');
+    }
+    if (idx % 3 === 2) {
+      addProp('hanging_vine', x + 150, 72, 90, 165, 'near');
+    }
   }
-  addProp('stalactite_cluster', 17650, 72, 180, 110, 'mid');
-  addProp('stalactite_cluster', 21680, 72, 200, 125, 'mid');
-  addProp('cavern_arch', 22850, 72, 340, 548, 'far');
 
-  // Mushroom-cap permeable routes
-  addBeatCue(beatTime(84), 'jump');
-  addPlat(17480, 510, 460, 20, 'permeable', 'mushroom_cap');
+  // Bioluminescent mushroom-cap climb & Sequence C1 (Jump -> Drop -> Spider Switch)
+  addCueAtX(17360, 'jump');
+  addPlat(17480, 512, 460, 20, 'permeable', 'mushroom_cap');
   addSpikeUp(17720);
-  addPlat(18160, 410, 500, 20, 'permeable', 'mushroom_cap');
-  addSpikeUp(18420);
 
-  // Waterfall grotto (skylight ceiling gap 19100..19750 -> stay on floor/mushroom caps)
-  addPlat(19200, 520, 520, 20, 'permeable', 'mushroom_cap');
-  addBeatCue(beatTime(91), 'jump');
-  addSpikeUp(19510);
+  // Double-tier mushroom cap -> wall forces drop onto safe floor -> instant switch to ceiling over spike
+  addPlat(18080, 414, 540, 20, 'permeable', 'mushroom_cap');
+  addPlat(18520, 234, 64, 180, 'solid', 'wall');
+  addCueAtX(18240, 'drop', 414);
+  addCueAtX(18560, 'switch');
+  addSpikeUp(18740);
+  addCueAtX(18930, 'switch', 72);
 
-  // Low natural stone tunnel + mushroom bridge
-  addPlat(20220, 72, 540, 130, 'solid', 'wall');
-  addBeatCue(beatTime(96), 'jump');
-  addSpikeUp(20510);
+  // Waterfall grotto (ceiling gap 19100..19750 -> mushroom cap route across floor spikes)
+  addPlat(19160, 518, 560, 20, 'permeable', 'mushroom_cap');
+  addCueAtX(19040, 'jump');
+  addSpikeUp(19460);
 
-  // Chasm 3 (21100..21440) with mushroom-cap bridge
-  addBeatCue(beatTime(103), 'jump');
-  addPlat(21040, 515, 460, 20, 'permeable', 'mushroom_cap');
-  addSpikeDown(21260, 72, 48, 58);
+  // Low stone archway tunnel -> Spider switch rhythm
+  addPlat(20160, 72, 540, 128, 'solid', 'wall');
+  addCueAtX(20340, 'jump');
+  addSpikeUp(20470);
+
+  // Chasm 3 (21100..21440): Mushroom-cap bridge over luminous pool abyss
+  addCueAtX(20900, 'jump');
+  addPlat(21000, 515, 520, 20, 'permeable', 'mushroom_cap');
   addRock(21780, 620, 64, 60, 345, true, 1.15);
 
-  // Building up to the 57.8s Seismic Rupture
-  addBeatCue(beatTime(104), 'jump');
-  addSpikeUp(22350);
-  addPlat(22950, 515, 440, 20, 'permeable', 'mushroom_cap');
-  addBeatCue(beatTime(109), 'drop', 515);
-  addSpikeUp(23180);
-  addBeatCue(beatTime(112), 'switch');
-  addSpikeDown(23850, 72, 50, 66);
-  addSpikeUp(24260);
-  addRock(24620, 620, 68, 64, 345, true, 1.25);
+  // Sequence B2 & D1: Mushroom cap drop decision + dual-threat floor/ceiling corridor
+  addCueAtX(22200, 'jump');
+  addSpikeUp(22340);
+  addPlat(22840, 515, 520, 20, 'permeable', 'mushroom_cap');
+  addPlat(23260, 335, 62, 180, 'solid', 'wall');
+  addCueAtX(22970, 'drop', 515);
+  addSpikeUp(23540);
 
-  // Seismic fissure right at 57.8s break before Burning Roots eruption (59.75s)
+  // Spider alternation into the 57.8s Seismic Rupture
+  addCueAtX(23760, 'switch');
+  addSpikeUp(23930);
+  addCueAtX(24150, 'switch', 72);
+  addSpikeDown(24340, 72, 50, 66);
+  addRock(24720, 620, 68, 64, 345, true, 1.25);
+
+  // Pre-eruption seismic warning fissure
   addProp('wall_crack', 25300, 72, 280, 548, 'mid');
-  addMagmaCrack(25580, 620, 115);
+  addCueAtX(25450, 'jump');
+  addMagmaCrack(25590, 620, 115);
 
   // =========================================================================
-  // SECCIÓN 5: LAS RAÍCES INCENDIADAS (x: 26,173 .. 44,555 | 59.75s .. 102.5s)
+  // REGIÓN 5: LAS RAÍCES INCENDIADAS (x: 26,173 .. 44,555 | 59.75s .. 102.5s)
   // =========================================================================
   zones.push({
     x: xAtTime(59.9),
     title: 'LAS RAÍCES INCENDIADAS',
-    subtitle: 'Raíces carbonizadas, llamas y derrumbes sísmicos',
+    subtitle: 'Raíces carbonizadas, camas de fuego y derrumbes sísmicos',
   });
 
-  for (let x = 26450; x < 44100; x += 920) {
-    addProp('burning_root', x, 72, 210, 390, 'mid', { flipX: (x / 920) % 2 === 0 });
-    addProp('wall_crack', x + 410, 100, 190, 360, 'far');
-    if (x % 1840 === 0) {
-      addProp('stalactite_cluster', x + 220, 72, 165, 105, 'mid');
+  for (let x = 26350; x < 44300; x += 430) {
+    const idx = Math.round(x / 430);
+    if (idx % 2 === 0) {
+      addProp('burning_root', x, 72, 200, 385, 'mid', { flipX: idx % 4 === 0 });
+    } else {
+      addProp('wall_crack', x + 80, 92, 195, 390, 'far');
+      addProp('stone_rubble', x + 150, 586, 86, 36, 'mid');
+    }
+    if (idx % 3 === 0) {
+      addProp('cavern_arch', x + 160, 72, 310, 548, 'far');
+    }
+    if (idx % 4 === 1) {
+      addProp('stalactite_cluster', x + 120, 72, 170, 108, 'mid');
     }
   }
 
-  // Beat-synced fire beds & root bridges
+  // Opening eruption drop: fire beds + Spider ceiling relief
   addBeatCue(beatTime(132), 'jump');
-  addFireBed(26850, 620, 135, 44);
+  addFireBed(26840, 620, 135, 44);
   addBeatCue(beatTime(136), 'switch');
-  addSpikeDown(27560, 72, 48, 64);
-  addBeatCue(beatTime(140), 'jump');
-  addFireBed(28220, 620, 140, 44);
+  addFireBed(27420, 620, 145, 44);
+  addSpikeDown(27720, 72, 48, 64);
+  addCueAtX(27980, 'switch', 72);
 
-  // Elevated charred root bridge above twin fire beds
-  addBeatCue(beatTime(145), 'jump');
-  addPlat(29050, 510, 640, 18, 'permeable', 'root_bridge');
-  addFireBed(29180, 620, 145, 44);
-  addFireBed(29490, 620, 145, 44);
-  addBeatCue(beatTime(149), 'switch', 510);
-  addSpikeDown(30120, 72, 50, 66);
+  // Sequence C2: Elevated root bridge -> drop-through past wall -> Spider switch over fire!
+  addCueAtX(28880, 'jump');
+  addPlat(29000, 510, 620, 18, 'permeable', 'root_bridge');
+  addFireBed(29130, 620, 140, 44);
+  addPlat(29520, 330, 62, 180, 'solid', 'wall');
+  addCueAtX(29320, 'drop', 510);
+  addCueAtX(29640, 'switch');
+  addFireBed(29820, 620, 145, 44);
+  addCueAtX(30080, 'switch', 72);
 
-  // Falling rock & Magma chasm 4 (31300..31640)
-  addRock(30750, 620, 66, 62, 345, true, 1.15);
-  addBeatCue(beatTime(155), 'switch');
-  addSpikeUp(32250);
+  // Sequence E1: Double boulder collapse + Magma Chasm 4 (31300..31640) via Spider ceiling crossing!
+  addRock(30560, 620, 66, 62, 345, true, 1.15);
+  addCueAtX(31050, 'switch');
+  addCueAtX(31820, 'switch', 72);
+  addSpikeUp(32280);
 
-  // Dual-route burning roots chamber
-  addPlat(32950, 515, 580, 18, 'permeable', 'root_bridge');
-  addPlat(33360, 410, 580, 18, 'permeable', 'root_bridge');
-  addPlat(33810, 235, 64, 175, 'solid', 'wall');
-  addFireBed(33140, 620, 140, 44);
-  addBeatCue(beatTime(164), 'drop', 410);
-  addSpikeUp(34380);
+  // Sequence B3: Dual-route burning roots with trap upper path + safe drop window
+  addCueAtX(32820, 'jump');
+  addPlat(32940, 515, 620, 18, 'permeable', 'root_bridge');
+  addPlat(33340, 410, 600, 18, 'permeable', 'root_bridge');
+  addPlat(33810, 230, 64, 180, 'solid', 'wall');
+  addFireBed(33120, 620, 140, 44);
+  addCueAtX(33540, 'drop', 410);
+  addSpikeUp(34240);
 
-  // Rhythmic fire, magma fissures & stalactite gauntlet
-  addMagmaCrack(34700, 620, 110);
-  addBeatCue(beatTime(168), 'jump');
-  addFireBed(35050, 620, 135, 44);
-  addBeatCue(beatTime(171), 'switch');
-  addSpikeDown(35650, 72, 48, 66);
-  addBeatCue(beatTime(175), 'jump');
-  addFireBed(36280, 620, 140, 44);
-  addRock(37050, 620, 72, 68, 355, true, 1.3);
-  addBeatCue(beatTime(181), 'jump');
-  addSpikeUp(37750);
-  addSpikeUp(38320);
+  // Sequence A3 & D2: Intense fire + ceiling stalactite alternation (80s impact surge!)
+  addMagmaCrack(34680, 620, 115);
+  addCueAtX(34940, 'jump');
+  addFireBed(35080, 620, 135, 44);
+  addCueAtX(35520, 'switch');
+  addFireBed(35690, 620, 145, 44);
+  addSpikeDown(35960, 72, 48, 62);
+  addCueAtX(36140, 'switch', 72);
+  addFireBed(36420, 620, 140, 44);
 
-  // Magma chasm 5 (38800..39140) with permeable root bridge (cue ahead of bridge)
-  addBeatCue(beatTime(194), 'jump');
-  addPlat(38740, 505, 460, 18, 'permeable', 'root_bridge');
-  addSpikeDown(38960, 72, 48, 62);
+  // Sequence E2: Twin cascading collapse boulders
+  addRock(37020, 620, 70, 66, 355, true, 1.25);
+  addRock(37540, 620, 68, 64, 355, true, 1.2);
+  addCueAtX(37960, 'jump');
+  addSpikeUp(38120);
 
-  // High-energy climax into breakdown
-  addBeatCue(beatTime(199), 'jump');
+  // Magma chasm 5 (38800..39140) with charred root bridge
+  addCueAtX(38580, 'jump');
+  addPlat(38700, 505, 540, 18, 'permeable', 'root_bridge');
+
+  // High-energy climax into 102.5s breakdown
+  addCueAtX(39620, 'jump');
   addFireBed(39750, 620, 145, 44);
   addMagmaCrack(40220, 620, 110);
   addPlat(40550, 320, 250, 44, 'solid', 'obstacle');
   addFireBed(40610, 620, 140, 44);
-  addBeatCue(beatTime(206), 'switch');
-  addSpikeDown(41420, 72, 50, 68);
+  addCueAtX(41160, 'switch');
+  addSpikeDown(41420, 72, 50, 66);
+  addCueAtX(41680, 'switch', 72);
   addRock(42150, 620, 68, 64, 345, true, 1.2);
-  addBeatCue(beatTime(215), 'jump');
+  addCueAtX(42720, 'jump');
   addFireBed(42860, 620, 140, 44);
   addSpikeUp(43580);
-  addSpikeDown(44100, 72, 48, 64);
+  addCueAtX(43880, 'switch');
+  addSpikeDown(44140, 72, 48, 64);
+  addCueAtX(44360, 'switch', 72);
 
   // =========================================================================
-  // SECCIÓN 6: EL TÚNEL EN COLAPSO (x: 44,555 .. 57,928 | 102.5s .. 133.6s)
+  // REGIÓN 6: EL TÚNEL EN COLAPSO (x: 44,555 .. 57,928 | 102.5s .. 133.6s)
   // =========================================================================
   zones.push({
     x: xAtTime(102.7),
     title: 'EL TÚNEL EN COLAPSO',
-    subtitle: 'Pasajes excavados y derrumbes sincronizados',
+    subtitle: 'Pasajes estrechos, derrumbes sincronizados y cambios rápidos',
   });
 
-  for (let x = 44700; x < 57600; x += 780) {
-    addProp('cavern_arch', x, 72, 280, 548, 'far');
-    addProp('wall_crack', x + 310, 78, 190, 440, 'far');
-    addProp('burning_root', x + 460, 72, 150, 290, 'mid');
+  for (let x = 44650; x < 57700; x += 410) {
+    const idx = Math.round(x / 410);
+    if (idx % 2 === 0) {
+      addProp('cavern_arch', x, 72, 280, 548, 'far');
+      addProp('burning_root', x + 180, 72, 155, 295, 'mid');
+    } else {
+      addProp('wall_crack', x + 60, 78, 195, 450, 'far');
+      addProp('stalactite_cluster', x + 150, 72, 165, 98, 'mid');
+      addProp('stone_rubble', x + 220, 586, 86, 36, 'mid');
+    }
   }
 
-  // Low natural ceiling passage
-  addPlat(45000, 72, 760, 122, 'solid', 'wall');
-  addBeatCue(beatTime(228), 'jump');
+  // Low natural masonry tunnel corridor
+  addPlat(45000, 72, 780, 120, 'solid', 'wall');
+  addCueAtX(45200, 'jump');
   addSpikeUp(45340);
-  addBeatCue(beatTime(232), 'jump');
+  addCueAtX(45840, 'jump');
   addSpikeUp(45980);
 
-  // Triple-mechanic tunnel sequence
-  addBeatCue(beatTime(236), 'jump');
-  addPlat(46650, 515, 620, 18, 'permeable', 'permeable');
-  addFireBed(46840, 620, 140, 44);
+  // Sequence C3: Triple-mechanic tunnel showcase (Jump -> Drop -> Spider Switch)
+  addCueAtX(46520, 'jump');
+  addPlat(46640, 515, 620, 18, 'permeable', 'permeable');
+  addFireBed(46800, 620, 135, 44);
   addPlat(47160, 335, 62, 180, 'solid', 'wall');
-  addBeatCue(beatTime(239), 'drop', 515);
-  addSpikeDown(47760, 72, 48, 66);
+  addCueAtX(46990, 'drop', 515);
+  addCueAtX(47360, 'switch');
+  addFireBed(47540, 620, 145, 44);
+  addSpikeDown(47800, 72, 48, 64);
+  addCueAtX(47980, 'switch', 72);
 
-  // Tunnel chasm 6 (48600..48960) -> Spider switch BEFORE pit edge + switch back after
-  addSpikeUp(48180);
-  addBeatCue(beatTime(244), 'switch');
-  addBeatCue(beatTime(248), 'switch', 72);
-  addSpikeUp(49420);
-  addPlat(49720, 558, 200, 62, 'solid', 'lower_platform');
+  // Tunnel chasm 6 (48600..48960) -> Spider switch across pit & switch back
+  addSpikeUp(48220);
+  addCueAtX(48460, 'switch');
+  addCueAtX(49140, 'switch', 72);
+  addSpikeUp(49520);
+  addPlat(49760, 558, 210, 62, 'solid', 'lower_platform');
 
-  // Intensifying 116.5s+ falling rock storm
-  addRock(50220, 620, 70, 66, 355, true, 1.3);
-  addBeatCue(beatTime(254), 'switch');
-  addSpikeDown(50920, 72, 50, 66);
+  // Sequence E3 + A4: Falling rock storm + dual-threat Spider corridor (116.5s - 122.5s)
+  addRock(50240, 620, 70, 66, 355, true, 1.3);
+  addCueAtX(50720, 'switch');
+  addSpikeUp(50910);
+  addCueAtX(51140, 'switch', 72);
   addRock(51620, 620, 72, 68, 355, true, 1.35);
-  addBeatCue(beatTime(260), 'jump');
+  addCueAtX(52180, 'jump');
   addFireBed(52340, 620, 145, 44);
 
-  // Stacked permeable shaft (122.5s peak!)
-  addPlat(53040, 515, 560, 18, 'permeable', 'permeable');
+  // Stacked permeable shaft (122.5s musical peak)
+  addCueAtX(52900, 'jump');
+  addPlat(53020, 515, 580, 18, 'permeable', 'permeable');
   addPlat(53420, 410, 560, 18, 'permeable', 'permeable');
-  addFireBed(53220, 620, 145, 44);
-  addPlat(53880, 235, 62, 175, 'solid', 'wall');
-  addSpikeDown(54160, 72, 48, 64);
+  addFireBed(53190, 620, 140, 44);
+  addPlat(53880, 230, 62, 180, 'solid', 'wall');
+  addCueAtX(53610, 'drop', 410);
 
-  // Tunnel chasm 7 (54300..54660): stepping root bridge + mid-air ceiling block
-  addBeatCue(beatTime(274), 'jump');
-  addPlat(54240, 518, 460, 18, 'permeable', 'root_bridge');
-  addPlat(54340, 340, 220, 38, 'solid', 'obstacle');
+  // Tunnel chasm 7 (54300..54660): Root bridge + overhead masonry block
+  addCueAtX(54100, 'jump');
+  addPlat(54200, 518, 540, 18, 'permeable', 'root_bridge');
+  addPlat(54330, 330, 240, 38, 'solid', 'obstacle');
+
   addSpikeUp(55220);
   addRock(55980, 620, 70, 66, 355, true, 1.25);
-  addBeatCue(beatTime(281), 'jump');
+  addCueAtX(56520, 'jump');
   addFireBed(56680, 620, 145, 44);
-  addSpikeDown(57380, 72, 50, 66);
+  addCueAtX(57140, 'switch');
+  addSpikeDown(57420, 72, 50, 64);
+  addCueAtX(57680, 'switch', 72);
 
   // =========================================================================
-  // SECCIÓN 7: ESCAPE AL EXTERIOR (x: 57,928 .. 70,600 | 133.6s .. 161.5s)
+  // REGIÓN 7: ESCAPE AL EXTERIOR (x: 57,928 .. 70,600 | 133.6s .. 161.5s)
   // =========================================================================
   zones.push({
     x: xAtTime(133.8),
@@ -631,49 +723,68 @@ function buildWorld1(): WorldDefinition {
     subtitle: '¡Corre hacia la luz de la superficie!',
   });
 
-  for (let x = 58200; x < 68600; x += 880) {
-    addProp('burning_root', x, 72, 175, 335, 'mid');
-    addProp('wall_crack', x + 360, 85, 200, 470, 'far');
+  for (let x = 58100; x < 68750; x += 440) {
+    const idx = Math.round(x / 440);
+    if (idx % 2 === 0) {
+      addProp('burning_root', x, 72, 175, 335, 'mid', { flipX: idx % 4 === 0 });
+      addProp('ruin_pillar', x + 220, 180, 62, 440, 'far');
+    } else {
+      addProp('wall_crack', x + 80, 85, 200, 470, 'far');
+      addProp('cavern_arch', x + 190, 72, 290, 548, 'far');
+      addProp('stone_rubble', x + 240, 586, 86, 36, 'mid');
+    }
   }
 
+  // Sequence F: High-stakes final gauntlet!
   addBeatCue(beatTime(296), 'jump');
   addFireBed(58550, 620, 145, 44);
-  addBeatCue(beatTime(300), 'switch');
-  addSpikeDown(59260, 72, 50, 68);
-  addBeatCue(beatTime(304), 'jump');
-  addSpikeUp(59940);
+  addCueAtX(59040, 'switch');
+  addFireBed(59220, 620, 145, 44);
+  addSpikeDown(59520, 72, 48, 64);
+  addCueAtX(59700, 'switch', 72);
+  addSpikeUp(60040);
   addRock(60680, 620, 72, 68, 355, true, 1.35);
 
-  addBeatCue(beatTime(310), 'jump');
-  addPlat(61340, 515, 560, 18, 'permeable', 'root_bridge');
-  addFireBed(61540, 620, 145, 44);
-  addSpikeDown(62180, 72, 50, 66);
+  // Final Jump + Drop + Switch triple combo
+  addCueAtX(61200, 'jump');
+  addPlat(61320, 515, 580, 18, 'permeable', 'root_bridge');
+  addFireBed(61420, 620, 130, 44);
+  addPlat(61820, 335, 62, 180, 'solid', 'wall');
+  addCueAtX(61670, 'drop', 515);
+  addCueAtX(62040, 'switch');
+  addSpikeDown(62220, 72, 48, 62);
+  addCueAtX(62340, 'switch', 72);
 
-  // Final chasm 8 (62500..62840) with crystal bridge (cue right before takeoff)
-  addBeatCue(beatTime(316), 'jump');
-  addPlat(62450, 505, 460, 18, 'permeable', 'crystal_ledge');
+  // Final chasm 8 (62500..62840) with glowing crystal ledge
+  addCueAtX(62360, 'jump');
+  addPlat(62400, 505, 540, 18, 'permeable', 'crystal_ledge');
+
   addMagmaCrack(63180, 620, 110);
-  addSpikeUp(63540);
+  addSpikeUp(63560);
   addRock(64280, 620, 72, 68, 355, true, 1.4);
-  addBeatCue(beatTime(326), 'jump');
+  addCueAtX(64820, 'jump');
   addFireBed(64980, 620, 145, 44);
-  addSpikeDown(65680, 72, 50, 68);
+  addCueAtX(65460, 'switch');
+  addSpikeDown(65720, 72, 50, 64);
+  addCueAtX(65940, 'switch', 72);
   addSpikeUp(66240);
 
-  // Final chasm 9 (66600..66940) -> ceiling switch across!
-  addBeatCue(beatTime(337), 'switch');
-  addBeatCue(beatTime(340), 'switch', 72);
+  // Final chasm 9 (66600..66940) -> Spider ceiling crossing!
+  addCueAtX(66460, 'switch');
+  addCueAtX(67080, 'switch', 72);
   addSpikeUp(67580);
-  addSpikeDown(67860, 72, 46, 60);
-  addFireBed(68150, 620, 130, 44);
+  addCueAtX(67800, 'switch');
+  addSpikeDown(67980, 72, 46, 60);
+  addCueAtX(68140, 'switch', 72);
+  addFireBed(68380, 620, 130, 44);
 
-  // Blinding golden daylight shaft at the exterior surface exit!
+  // Blinding golden daylight rays & stone masonry archway at the exterior exit (MP4 final frame)
   addProp('sunbeam', 68850, 0, 1150, 620, 'far');
   addProp('sunbeam', 69250, 0, 900, 620, 'near');
   addProp('ruin_pillar', 68960, 120, 68, 500, 'mid');
 
   // =========================================================================
-  // MUSICAL TIMELINE EVENTS (synchronized to exact Cataclysm_Escape_6d77852c.mp3)
+  // MUSICAL TIMELINE EVENTS (synchronized to Cataclysm_Escape_6d77852c.mp3)
   // =========================================================================
   addMusicEv(0.05, 'HEAVY_IMPACT', 1.0, 0.75);
   addMusicEv(0.65, 'COLLAPSE_BURST', 0.95, 0.55);

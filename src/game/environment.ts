@@ -1,5 +1,5 @@
 import type { AmbientProp, BiomePalette } from './types';
-import { ATLAS_RECTS, PIXEL_SCALE, snapPx, worldAssets } from './worldAssets';
+import { worldAssets } from './worldAssets';
 
 function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.replace('#', '');
@@ -50,7 +50,7 @@ export function sampleBiome(biomes: BiomePalette[], worldX: number): {
     };
   }
 
-  const blendZone = 1400;
+  const blendZone = 1500;
   const distToNext = next.startX - worldX;
   const t = distToNext < blendZone ? 1 - distToNext / blendZone : 0;
 
@@ -67,26 +67,6 @@ export function sampleBiome(biomes: BiomePalette[], worldX: number): {
   };
 }
 
-function drawPixelSteppedLine(
-  ctx: CanvasRenderingContext2D,
-  x0: number,
-  y0: number,
-  x1: number,
-  y1: number,
-  thickness: number
-): void {
-  const dx = x1 - x0;
-  const dy = y1 - y0;
-  const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / PIXEL_SCALE));
-  const size = Math.max(PIXEL_SCALE, snapPx(thickness));
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const px = snapPx(x0 + dx * t);
-    const py = snapPx(y0 + dy * t);
-    ctx.fillRect(px, py, size, size);
-  }
-}
-
 export function renderAmbientProp(
   ctx: CanvasRenderingContext2D,
   prop: AmbientProp,
@@ -94,177 +74,173 @@ export function renderAmbientProp(
   tremorStrength: number,
   fireIntensityBoost: number
 ): void {
-  const rawSway = Math.sin(elapsedTime * 1.8 + prop.seed) * (1.8 + tremorStrength * 5.5);
-  const sway = snapPx(rawSway);
+  const sway = Math.sin(elapsedTime * 1.7 + prop.seed) * (1.8 + tremorStrength * 5.2);
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true;
 
   if (prop.flipX) {
-    ctx.translate(Math.round(prop.x + prop.width * 0.5), 0);
+    ctx.translate(prop.x + prop.width * 0.5, 0);
     ctx.scale(-1, 1);
-    ctx.translate(-Math.round(prop.x + prop.width * 0.5), 0);
+    ctx.translate(-(prop.x + prop.width * 0.5), 0);
   }
 
   switch (prop.kind) {
     case 'sunbeam': {
-      // Stepped pixel-art diagonal light shaft with ordered dithering bands
-      const stepY = 12;
-      const rows = Math.ceil(prop.height / stepY);
-      for (let r = 0; r < rows; r++) {
-        const t = r / rows;
-        const alpha = Math.max(0.03, 0.28 * (1 - t * 0.85));
-        const rx = snapPx(prop.x + t * prop.width * 0.22);
-        const rw = snapPx(prop.width * (0.52 + t * 0.48));
-        const ry = snapPx(prop.y + r * stepY);
-        ctx.fillStyle = `rgba(255, 224, 145, ${alpha.toFixed(3)})`;
-        ctx.fillRect(rx, ry, rw, stepY);
-        // Subtle brighter core ray
-        if (r % 2 === 0) {
-          ctx.fillStyle = `rgba(254, 243, 199, ${(alpha * 0.65).toFixed(3)})`;
-          ctx.fillRect(rx + snapPx(rw * 0.22), ry, snapPx(rw * 0.42), stepY);
-        }
-      }
+      // Soft painterly diagonal golden light shaft matching the MP4 opening & exit rays
+      const pulse = 0.88 + 0.12 * Math.sin(elapsedTime * 1.6 + prop.seed);
+      const grad = ctx.createLinearGradient(prop.x, prop.y, prop.x + prop.width * 0.45, prop.y + prop.height);
+      grad.addColorStop(0, `rgba(254, 243, 199, ${(0.32 * pulse).toFixed(3)})`);
+      grad.addColorStop(0.55, `rgba(251, 191, 36, ${(0.16 * pulse).toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(prop.x + prop.width * 0.08, prop.y);
+      ctx.lineTo(prop.x + prop.width * 0.52, prop.y);
+      ctx.lineTo(prop.x + prop.width, prop.y + prop.height);
+      ctx.lineTo(prop.x + prop.width * 0.14, prop.y + prop.height);
+      ctx.closePath();
+      ctx.fill();
+
+      // Inner brighter ray core
+      const coreGrad = ctx.createLinearGradient(prop.x, prop.y, prop.x + prop.width * 0.4, prop.y + prop.height);
+      coreGrad.addColorStop(0, `rgba(255, 251, 235, ${(0.24 * pulse).toFixed(3)})`);
+      coreGrad.addColorStop(0.7, 'rgba(254, 240, 138, 0.04)');
+      coreGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+      ctx.fillStyle = coreGrad;
+      ctx.beginPath();
+      ctx.moveTo(prop.x + prop.width * 0.2, prop.y);
+      ctx.lineTo(prop.x + prop.width * 0.4, prop.y);
+      ctx.lineTo(prop.x + prop.width * 0.72, prop.y + prop.height);
+      ctx.lineTo(prop.x + prop.width * 0.36, prop.y + prop.height);
+      ctx.closePath();
+      ctx.fill();
       break;
     }
 
     case 'home_hollow': {
-      const hollowImg = worldAssets.getReadyImage('home_hollow');
-      if (hollowImg) {
-        const r = ATLAS_RECTS.homeHollow;
-        ctx.drawImage(
-          hollowImg,
-          r.sx,
-          r.sy,
-          r.sw,
-          r.sh,
-          snapPx(prop.x),
-          snapPx(prop.y),
-          snapPx(prop.width),
-          snapPx(prop.height)
-        );
-        // Subtle warm pixel den glow inside doorway
-        const pulse = 0.22 + 0.08 * Math.sin(elapsedTime * 2.2);
-        ctx.fillStyle = `rgba(245, 194, 92, ${pulse.toFixed(3)})`;
-        ctx.fillRect(
-          snapPx(prop.x + prop.width * 0.36),
-          snapPx(prop.y + prop.height * 0.72),
-          snapPx(prop.width * 0.28),
-          snapPx(prop.height * 0.22)
-        );
+      const stamp = worldAssets.homeHollow;
+      if (stamp) {
+        ctx.drawImage(stamp, prop.x, prop.y, prop.width, prop.height);
       } else {
         ctx.fillStyle = '#4A311F';
-        ctx.fillRect(snapPx(prop.x), snapPx(prop.y), snapPx(prop.width), snapPx(prop.height));
+        ctx.fillRect(prop.x, prop.y, prop.width, prop.height);
       }
+      // Gentle living hearth glow inside the root den
+      const pulse = 0.2 + 0.08 * Math.sin(elapsedTime * 2.1);
+      const cx = prop.x + prop.width * 0.5;
+      const cy = prop.y + prop.height * 0.78;
+      const warmGlow = ctx.createRadialGradient(cx, cy, 4, cx, cy, prop.width * 0.28);
+      warmGlow.addColorStop(0, `rgba(253, 224, 71, ${pulse.toFixed(3)})`);
+      warmGlow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+      ctx.fillStyle = warmGlow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, prop.width * 0.28, 0, Math.PI * 2);
+      ctx.fill();
       break;
     }
 
     case 'giant_root': {
-      const rootsImg = worldAssets.getReadyImage('giant_roots');
-      const variant = prop.x > 1200 ? 1 : 0;
-      if (rootsImg) {
-        const r = ATLAS_RECTS.giantRoots[variant];
-        ctx.drawImage(
-          rootsImg,
-          r.sx,
-          r.sy,
-          r.sw,
-          r.sh,
-          snapPx(prop.x + sway * 0.5),
-          snapPx(prop.y),
-          snapPx(prop.width),
-          snapPx(prop.height)
-        );
+      const idx = prop.x > 1200 ? 1 : 0;
+      const stamp = worldAssets.giantRoots[idx] ?? worldAssets.giantRoots[0];
+      if (stamp) {
+        ctx.drawImage(stamp, prop.x + sway * 0.45, prop.y, prop.width, prop.height);
       } else {
         ctx.fillStyle = '#3E291B';
-        ctx.fillRect(
-          snapPx(prop.x + prop.width * 0.28 + sway * 0.5),
-          snapPx(prop.y),
-          snapPx(prop.width * 0.32),
-          snapPx(prop.height)
-        );
+        ctx.fillRect(prop.x + prop.width * 0.3, prop.y, prop.width * 0.34, prop.height);
       }
       break;
     }
 
     case 'burning_root': {
-      const rootsImg = worldAssets.getReadyImage('giant_roots');
-      const r = ATLAS_RECTS.giantRoots[2];
-      if (rootsImg) {
-        ctx.drawImage(
-          rootsImg,
-          r.sx,
-          r.sy,
-          r.sw,
-          r.sh,
-          snapPx(prop.x + sway * 0.5),
-          snapPx(prop.y),
-          snapPx(prop.width),
-          snapPx(prop.height)
-        );
+      const stamp = worldAssets.giantRoots[2];
+      if (stamp) {
+        ctx.drawImage(stamp, prop.x + sway * 0.45, prop.y, prop.width, prop.height);
       } else {
         ctx.fillStyle = '#241410';
-        ctx.fillRect(
-          snapPx(prop.x + prop.width * 0.25),
-          snapPx(prop.y),
-          snapPx(prop.width * 0.32),
-          snapPx(prop.height)
-        );
+        ctx.fillRect(prop.x + prop.width * 0.28, prop.y, prop.width * 0.34, prop.height);
       }
-      // Flickering pixel ember sparks along burning root veins
-      const pulse = 0.5 + 0.5 * Math.sin(elapsedTime * 7 + prop.seed) + fireIntensityBoost * 0.4;
-      ctx.fillStyle = pulse > 0.7 ? '#FDE047' : '#FB923C';
-      ctx.globalAlpha = Math.min(0.9, 0.45 + pulse * 0.35);
+      // Animated ember glow & rising firelight wisps along charred bark
+      const pulse = 0.55 + 0.45 * Math.sin(elapsedTime * 6.5 + prop.seed) + fireIntensityBoost * 0.45;
+      const cx = prop.x + prop.width * 0.48 + sway * 0.45;
+      const cy = prop.y + prop.height * 0.55;
+      const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, prop.width * 0.58);
+      glow.addColorStop(0, `rgba(251, 146, 60, ${Math.min(0.42, 0.16 * pulse).toFixed(3)})`);
+      glow.addColorStop(1, 'rgba(249, 115, 22, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, prop.width * 0.58, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = pulse > 0.75 ? '#FEF08A' : '#FB923C';
       for (let k = 0; k < 4; k++) {
-        const sy = snapPx(prop.y + prop.height * (0.2 + k * 0.2));
-        const sx = snapPx(prop.x + prop.width * (0.42 + (k % 2) * 0.14) + sway * 0.5);
-        ctx.fillRect(sx, sy, PIXEL_SCALE * 2, PIXEL_SCALE * 2);
+        const ey = prop.y + prop.height * (0.18 + k * 0.2) - ((elapsedTime * 28 + k * 17) % 24);
+        const ex = prop.x + prop.width * (0.42 + ((k % 2) * 0.14)) + sway * 0.45;
+        ctx.beginPath();
+        ctx.arc(ex, ey, 2.4, 0, Math.PI * 2);
+        ctx.fill();
       }
       break;
     }
 
     case 'ruin_pillar': {
-      const pillarImg = worldAssets.getReadyImage('ruin_pillar');
       const variant = Math.floor(prop.seed) % 2;
-      if (pillarImg) {
-        const r = ATLAS_RECTS.ruinPillars[variant];
-        ctx.drawImage(
-          pillarImg,
-          r.sx,
-          r.sy,
-          r.sw,
-          r.sh,
-          snapPx(prop.x),
-          snapPx(prop.y),
-          snapPx(prop.width),
-          snapPx(prop.height)
-        );
+      const stamp = worldAssets.ruinPillars[variant] ?? worldAssets.ruinPillars[0];
+      if (stamp) {
+        ctx.drawImage(stamp, prop.x, prop.y, prop.width, prop.height);
       } else {
         ctx.fillStyle = '#383438';
-        ctx.fillRect(snapPx(prop.x), snapPx(prop.y), snapPx(prop.width), snapPx(prop.height));
+        ctx.fillRect(prop.x, prop.y, prop.width, prop.height);
       }
       break;
     }
 
     case 'cavern_arch': {
-      // Stepped pixel-art stone cavern rib/arch
-      const archColor = 'rgba(26, 22, 28, 0.72)';
-      const rimColor = 'rgba(110, 96, 108, 0.25)';
-      ctx.fillStyle = archColor;
-      const colW = snapPx(prop.width * 0.22);
-      ctx.fillRect(snapPx(prop.x), snapPx(prop.y), colW, snapPx(prop.height));
-      ctx.fillRect(snapPx(prop.x + prop.width - colW), snapPx(prop.y), colW, snapPx(prop.height));
-      // Stepped arch vault top
-      const steps = 6;
-      for (let s = 0; s < steps; s++) {
-        const inset = snapPx(colW * (s / steps));
-        const bandH = snapPx((prop.height * 0.28) / steps);
-        const by = snapPx(prop.y + s * bandH);
-        ctx.fillRect(snapPx(prop.x) + inset, by, snapPx(prop.width) - inset * 2, bandH + PIXEL_SCALE);
-      }
-      ctx.fillStyle = rimColor;
-      ctx.fillRect(snapPx(prop.x) + colW, snapPx(prop.y), PIXEL_SCALE, snapPx(prop.height));
-      ctx.fillRect(snapPx(prop.x + prop.width - colW - PIXEL_SCALE), snapPx(prop.y), PIXEL_SCALE, snapPx(prop.height));
+      // Hand-inked organic stone vault rib
+      const colW = prop.width * 0.2;
+      ctx.fillStyle = 'rgba(24, 19, 22, 0.68)';
+      ctx.strokeStyle = 'rgba(10, 7, 8, 0.85)';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(prop.x, prop.y);
+      ctx.lineTo(prop.x + prop.width, prop.y);
+      ctx.lineTo(prop.x + prop.width, prop.y + prop.height);
+      ctx.lineTo(prop.x + prop.width - colW, prop.y + prop.height);
+      ctx.bezierCurveTo(
+        prop.x + prop.width - colW * 0.9,
+        prop.y + prop.height * 0.25,
+        prop.x + prop.width * 0.68,
+        prop.y + 42,
+        prop.x + prop.width * 0.5,
+        prop.y + 42
+      );
+      ctx.bezierCurveTo(
+        prop.x + prop.width * 0.32,
+        prop.y + 42,
+        prop.x + colW * 0.9,
+        prop.y + prop.height * 0.25,
+        prop.x + colW,
+        prop.y + prop.height
+      );
+      ctx.lineTo(prop.x, prop.y + prop.height);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(196, 170, 145, 0.18)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(prop.x + colW, prop.y + prop.height - 6);
+      ctx.bezierCurveTo(
+        prop.x + colW * 0.9,
+        prop.y + prop.height * 0.25,
+        prop.x + prop.width * 0.32,
+        prop.y + 44,
+        prop.x + prop.width * 0.5,
+        prop.y + 44
+      );
+      ctx.stroke();
       break;
     }
 
@@ -272,182 +248,230 @@ export function renderAmbientProp(
       const baseY = prop.inverted ? prop.y + prop.height : prop.y;
       const dir = prop.inverted ? -1 : 1;
       const teeth = [
-        { ox: 0.14, w: 0.22, h: 0.65 },
-        { ox: 0.45, w: 0.3, h: 1.0 },
-        { ox: 0.78, w: 0.22, h: 0.72 },
+        { ox: 0.16, w: 0.22, h: 0.65 },
+        { ox: 0.48, w: 0.32, h: 1.0 },
+        { ox: 0.8, w: 0.22, h: 0.72 },
       ];
       for (const t of teeth) {
-        const cx = snapPx(prop.x + prop.width * t.ox);
-        const maxW = snapPx(prop.width * t.w);
-        const totalH = snapPx(prop.height * t.h);
-        const slices = Math.max(3, Math.floor(totalH / (PIXEL_SCALE * 2)));
-        for (let s = 0; s < slices; s++) {
-          const frac = 1 - s / slices;
-          const sw = Math.max(PIXEL_SCALE, snapPx(maxW * frac));
-          const sy = snapPx(baseY + dir * s * PIXEL_SCALE * 2 - (dir < 0 ? PIXEL_SCALE * 2 : 0));
-          ctx.fillStyle = '#0D0A0E';
-          ctx.fillRect(cx - snapPx(sw * 0.5) - PIXEL_SCALE, sy, sw + PIXEL_SCALE * 2, PIXEL_SCALE * 2);
-          ctx.fillStyle = '#2B242B';
-          ctx.fillRect(cx - snapPx(sw * 0.5), sy, sw, PIXEL_SCALE * 2);
-          if (sw >= PIXEL_SCALE * 2) {
-            ctx.fillStyle = '#4B414D';
-            ctx.fillRect(cx - snapPx(sw * 0.5), sy, PIXEL_SCALE, PIXEL_SCALE * 2);
-          }
-        }
+        const cx = prop.x + prop.width * t.ox;
+        const hw = prop.width * t.w * 0.5;
+        const tipY = baseY + dir * prop.height * t.h;
+        const grad = ctx.createLinearGradient(cx - hw, baseY, cx + hw, tipY);
+        grad.addColorStop(0, '#3D3233');
+        grad.addColorStop(1, '#1A1416');
+        ctx.fillStyle = grad;
+        ctx.strokeStyle = '#0D090B';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(cx - hw, baseY);
+        ctx.quadraticCurveTo(cx - hw * 0.4, baseY + dir * prop.height * t.h * 0.55, cx, tipY);
+        ctx.quadraticCurveTo(cx + hw * 0.35, baseY + dir * prop.height * t.h * 0.55, cx + hw, baseY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(214, 198, 185, 0.2)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(cx - hw * 0.45, baseY + dir * 4);
+        ctx.lineTo(cx, tipY - dir * 4);
+        ctx.stroke();
       }
       break;
     }
 
     case 'crystal_cluster': {
-      const crystalImg = worldAssets.getReadyImage('crystals_atlas');
-      const variantIndex = Math.abs(Math.floor(prop.colorVariant ?? 0)) % 4;
-      const r = ATLAS_RECTS.crystals[variantIndex];
+      const idx = Math.abs(Math.floor(prop.colorVariant ?? 0)) % Math.max(1, worldAssets.crystals.length);
+      const stamp = worldAssets.crystals[idx];
 
       ctx.save();
       if (prop.inverted) {
-        ctx.translate(0, snapPx(prop.y * 2 + prop.height));
+        ctx.translate(0, prop.y * 2 + prop.height);
         ctx.scale(1, -1);
       }
 
-      if (crystalImg) {
-        ctx.drawImage(
-          crystalImg,
-          r.sx,
-          r.sy,
-          r.sw,
-          r.sh,
-          snapPx(prop.x),
-          snapPx(prop.y),
-          snapPx(prop.width),
-          snapPx(prop.height)
-        );
+      if (stamp) {
+        ctx.drawImage(stamp, prop.x, prop.y, prop.width, prop.height);
       } else {
-        const fallbackCols = ['#2DD4BF', '#A855F7', '#38BDF8', '#F59E0B'];
-        ctx.fillStyle = fallbackCols[variantIndex];
-        ctx.fillRect(snapPx(prop.x), snapPx(prop.y), snapPx(prop.width), snapPx(prop.height));
+        ctx.fillStyle = '#2DD4BF';
+        ctx.fillRect(prop.x, prop.y, prop.width, prop.height);
       }
 
-      // Crisp pixel sparkle glint on crystal tip
-      const glint = Math.sin(elapsedTime * 4.2 + prop.seed);
-      if (glint > 0.55) {
-        const gx = snapPx(prop.x + prop.width * 0.48);
-        const gy = snapPx(prop.y + prop.height * 0.14);
+      // Soft star-sparkle glint on crystal apex
+      const glint = Math.sin(elapsedTime * 3.8 + prop.seed);
+      if (glint > 0.45) {
+        const a = (glint - 0.45) * 1.7;
+        const gx = prop.x + prop.width * 0.53;
+        const gy = prop.y + prop.height * 0.14;
+        ctx.globalAlpha = Math.min(0.9, a);
         ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(gx - PIXEL_SCALE, gy, PIXEL_SCALE * 3, PIXEL_SCALE);
-        ctx.fillRect(gx, gy - PIXEL_SCALE, PIXEL_SCALE, PIXEL_SCALE * 3);
+        ctx.beginPath();
+        ctx.ellipse(gx, gy, 7, 1.8, 0, 0, Math.PI * 2);
+        ctx.ellipse(gx, gy, 1.8, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore();
       break;
     }
 
     case 'glow_mushroom': {
-      const mushImg = worldAssets.getReadyImage('mushrooms_atlas');
-      const variantIndex = Math.abs(Math.floor(prop.colorVariant ?? 0)) % 3;
-      const r = ATLAS_RECTS.mushrooms[variantIndex];
-      const pulse = 0.55 + 0.45 * Math.sin(elapsedTime * 2.5 + prop.seed);
+      const idx = Math.abs(Math.floor(prop.colorVariant ?? 0)) % Math.max(1, worldAssets.mushrooms.length);
+      const stamp = worldAssets.mushrooms[idx];
+      const pulse = 0.58 + 0.42 * Math.sin(elapsedTime * 2.4 + prop.seed);
 
-      // Subtle stepped pixel bioluminescence halo
-      ctx.save();
-      ctx.globalAlpha = 0.14 * pulse;
-      ctx.fillStyle = variantIndex === 0 ? '#FDE68A' : '#67E8F9';
-      ctx.fillRect(
-        snapPx(prop.x - PIXEL_SCALE * 2),
-        snapPx(prop.y - PIXEL_SCALE * 2),
-        snapPx(prop.width + PIXEL_SCALE * 4),
-        snapPx(prop.height * 0.52)
+      const cx = prop.x + prop.width * 0.5;
+      const cy = prop.y + prop.height * 0.34;
+      const halo = ctx.createRadialGradient(cx, cy, 4, cx, cy, prop.width * 0.78);
+      halo.addColorStop(
+        0,
+        idx === 0
+          ? `rgba(253, 224, 71, ${(0.22 * pulse).toFixed(3)})`
+          : `rgba(103, 232, 249, ${(0.28 * pulse).toFixed(3)})`
       );
-      ctx.restore();
+      halo.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(cx, cy, prop.width * 0.78, 0, Math.PI * 2);
+      ctx.fill();
 
-      if (mushImg) {
-        ctx.drawImage(
-          mushImg,
-          r.sx,
-          r.sy,
-          r.sw,
-          r.sh,
-          snapPx(prop.x),
-          snapPx(prop.y),
-          snapPx(prop.width),
-          snapPx(prop.height)
-        );
+      if (stamp) {
+        ctx.drawImage(stamp, prop.x, prop.y, prop.width, prop.height);
       } else {
-        ctx.fillStyle = variantIndex === 0 ? '#D97706' : '#6366F1';
-        ctx.fillRect(snapPx(prop.x), snapPx(prop.y), snapPx(prop.width), snapPx(prop.height));
+        ctx.fillStyle = idx === 0 ? '#D97706' : '#6366F1';
+        ctx.fillRect(prop.x, prop.y, prop.width, prop.height);
+      }
+      break;
+    }
+
+    case 'luminous_pool': {
+      const stamp = worldAssets.luminousPool;
+      const pulse = 0.75 + 0.25 * Math.sin(elapsedTime * 2.6 + prop.seed);
+      if (stamp) {
+        ctx.globalAlpha = pulse;
+        ctx.drawImage(stamp, prop.x, prop.y, prop.width, prop.height);
+      } else {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse(prop.x + prop.width * 0.5, prop.y + prop.height * 0.5, prop.width * 0.45, prop.height * 0.35, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+
+    case 'stone_rubble': {
+      const idx = Math.floor(prop.seed) % Math.max(1, worldAssets.rubble.length);
+      const stamp = worldAssets.rubble[idx];
+      if (stamp) {
+        ctx.drawImage(stamp, prop.x, prop.y, prop.width, prop.height);
+      } else {
+        ctx.fillStyle = '#4A3B33';
+        ctx.fillRect(prop.x, prop.y, prop.width, prop.height);
       }
       break;
     }
 
     case 'waterfall': {
-      const wx = snapPx(prop.x);
-      const wy = snapPx(prop.y);
-      const ww = snapPx(prop.width);
-      const wh = snapPx(prop.height);
+      const streamGrad = ctx.createLinearGradient(prop.x, 0, prop.x + prop.width, 0);
+      streamGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+      streamGrad.addColorStop(0.25, 'rgba(56, 189, 248, 0.32)');
+      streamGrad.addColorStop(0.5, 'rgba(186, 230, 253, 0.54)');
+      streamGrad.addColorStop(0.75, 'rgba(56, 189, 248, 0.32)');
+      streamGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = streamGrad;
+      ctx.fillRect(prop.x, prop.y, prop.width, prop.height);
 
-      // Deep cyan translucent pixel column
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
-      ctx.fillRect(wx, wy, ww, wh);
-      ctx.fillStyle = 'rgba(125, 211, 252, 0.34)';
-      ctx.fillRect(wx + snapPx(ww * 0.2), wy, snapPx(ww * 0.6), wh);
-
-      // Scrolling pixel water streaks
-      const flowOffset = snapPx((elapsedTime * 220) % 48);
-      ctx.fillStyle = 'rgba(224, 242, 254, 0.68)';
-      for (let sx = wx + PIXEL_SCALE * 3; sx < wx + ww - PIXEL_SCALE * 3; sx += PIXEL_SCALE * 5) {
-        for (let sy = wy + flowOffset; sy < wy + wh - 18; sy += 48) {
-          ctx.fillRect(sx, sy, PIXEL_SCALE, 18);
+      // Smooth falling foam ribbons
+      const flowOffset = (elapsedTime * 260) % 64;
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.65)';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      for (let sx = prop.x + prop.width * 0.22; sx <= prop.x + prop.width * 0.78; sx += 16) {
+        for (let sy = prop.y + flowOffset - 32; sy < prop.y + prop.height - 20; sy += 64) {
+          ctx.beginPath();
+          ctx.moveTo(sx, Math.max(prop.y, sy));
+          ctx.lineTo(sx, Math.min(prop.y + prop.height - 6, sy + 28));
+          ctx.stroke();
         }
       }
 
-      // Pixelated ripple pool splash at waterfall base
-      const splashPulse = Math.sin(elapsedTime * 8) > 0 ? 1 : 0;
-      ctx.fillStyle = 'rgba(186, 230, 253, 0.55)';
-      ctx.fillRect(wx - 12 - splashPulse * 6, wy + wh - 9, ww + 24 + splashPulse * 12, 6);
-      ctx.fillStyle = 'rgba(224, 242, 254, 0.72)';
-      ctx.fillRect(wx - 3, wy + wh - 15 - splashPulse * 3, ww + 6, 3);
+      // Luminous pool ripple & mist splash at waterfall base
+      const ripple = 1 + 0.12 * Math.sin(elapsedTime * 6.5);
+      const baseX = prop.x + prop.width * 0.5;
+      const baseY = prop.y + prop.height - 4;
+      const splashGrad = ctx.createRadialGradient(baseX, baseY, 4, baseX, baseY, prop.width * 0.9 * ripple);
+      splashGrad.addColorStop(0, 'rgba(224, 242, 254, 0.75)');
+      splashGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.32)');
+      splashGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = splashGrad;
+      ctx.beginPath();
+      ctx.ellipse(baseX, baseY, prop.width * 0.85 * ripple, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
       break;
     }
 
     case 'hanging_vine': {
-      ctx.fillStyle = '#36532D';
-      drawPixelSteppedLine(
-        ctx,
-        prop.x + prop.width * 0.3,
-        prop.y,
-        prop.x + prop.width * 0.35 + sway * 1.4,
-        prop.y + prop.height,
-        PIXEL_SCALE
+      ctx.strokeStyle = '#141B0E';
+      ctx.lineWidth = 4.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(prop.x + prop.width * 0.3, prop.y);
+      ctx.quadraticCurveTo(
+        prop.x + prop.width * 0.32 + sway * 0.7,
+        prop.y + prop.height * 0.55,
+        prop.x + prop.width * 0.36 + sway * 1.4,
+        prop.y + prop.height
       );
-      // Small pixel leaves along the vine
+      ctx.stroke();
+
+      ctx.strokeStyle = '#3E5B2A';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+
+      // Painted leaves along vine
       ctx.fillStyle = '#5F8242';
-      for (let f = 0.25; f < 0.95; f += 0.28) {
-        const lx = snapPx(prop.x + prop.width * 0.3 + sway * f);
-        const ly = snapPx(prop.y + prop.height * f);
-        ctx.fillRect(lx - PIXEL_SCALE, ly, PIXEL_SCALE * 3, PIXEL_SCALE * 2);
+      for (let f = 0.22; f < 0.94; f += 0.24) {
+        const lx = prop.x + prop.width * 0.32 + sway * f * 1.2;
+        const ly = prop.y + prop.height * f;
+        ctx.beginPath();
+        ctx.ellipse(lx + 5, ly, 7, 3.2, 0.4, 0, Math.PI * 2);
+        ctx.fill();
       }
       break;
     }
 
     case 'wall_crack': {
       const isHot = prop.x > 25000;
-      ctx.fillStyle = 'rgba(10, 7, 6, 0.85)';
       const xA = prop.x + prop.width * 0.5;
       const yA = prop.y;
       const xB = prop.x + prop.width * 0.36;
       const yB = prop.y + prop.height * 0.34;
       const xC = prop.x + prop.width * 0.58;
-      const yC = prop.y + prop.height * 0.62;
+      const yC = prop.y + prop.height * 0.64;
       const xD = prop.x + prop.width * 0.42;
       const yD = prop.y + prop.height;
 
-      drawPixelSteppedLine(ctx, xA, yA, xB, yB, PIXEL_SCALE * 2);
-      drawPixelSteppedLine(ctx, xB, yB, xC, yC, PIXEL_SCALE * 2);
-      drawPixelSteppedLine(ctx, xC, yC, xD, yD, PIXEL_SCALE * 2);
-      drawPixelSteppedLine(ctx, xB, yB, prop.x + prop.width * 0.14, prop.y + prop.height * 0.5, PIXEL_SCALE);
-      drawPixelSteppedLine(ctx, xC, yC, prop.x + prop.width * 0.84, prop.y + prop.height * 0.78, PIXEL_SCALE);
+      ctx.strokeStyle = 'rgba(10, 6, 5, 0.82)';
+      ctx.lineWidth = 4.2;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(xA, yA);
+      ctx.lineTo(xB, yB);
+      ctx.lineTo(xC, yC);
+      ctx.lineTo(xD, yD);
+      ctx.moveTo(xB, yB);
+      ctx.lineTo(prop.x + prop.width * 0.14, prop.y + prop.height * 0.52);
+      ctx.moveTo(xC, yC);
+      ctx.lineTo(prop.x + prop.width * 0.84, prop.y + prop.height * 0.78);
+      ctx.stroke();
 
       if (isHot) {
-        ctx.fillStyle = 'rgba(249, 115, 22, 0.55)';
-        drawPixelSteppedLine(ctx, xB, yB, xC, yC, PIXEL_SCALE);
+        ctx.strokeStyle = 'rgba(249, 115, 22, 0.65)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(xB, yB);
+        ctx.lineTo(xC, yC);
+        ctx.stroke();
       }
       break;
     }

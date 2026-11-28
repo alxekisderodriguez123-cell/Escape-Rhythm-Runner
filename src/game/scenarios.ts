@@ -14,14 +14,7 @@ import type {
   TouchVisualTrace,
   WorldDefinition,
 } from './types';
-import {
-  ATLAS_RECTS,
-  PIXEL_SCALE,
-  drawTiledAtlasHorizontal,
-  sampleRegionTransition,
-  snapPx,
-  worldAssets,
-} from './worldAssets';
+import { sampleRegionTransition, worldAssets } from './worldAssets';
 
 export interface ScenarioRenderFx {
   elapsedTime: number;
@@ -55,20 +48,21 @@ export function renderWorldBackdrop(
   const biome = sampleBiome(world.biomes, sampleX);
   const regionTransition = sampleRegionTransition(world.biomes, sampleX);
 
-  // Layer 1: Far Cavern Depth (0.20x parallax)
+  // Layer 1: Far Cavern Depth (0.18x parallax)
   renderFarCavernPlane(ctx, camX, viewWidth, viewHeight, biome, sampleX, regionTransition);
 
-  // Layer 2: Midground Cavern Architecture (0.52x parallax)
+  // Layer 2: Midground Cavern Architecture (0.48x parallax)
   renderMidCavernPlane(ctx, camX, viewWidth, viewHeight, biome, regionTransition);
 
   // World-space camera transform with shake & damped vertical tracking
   ctx.save();
+  ctx.imageSmoothingEnabled = true;
   ctx.translate(-camX + camOffset.dx + fx.shakeOffsetX, -camOffset.dy + fx.shakeOffsetY);
 
-  const visLeft = camX - 280;
-  const visRight = camX + viewWidth + 280;
+  const visLeft = camX - 320;
+  const visRight = camX + viewWidth + 320;
 
-  // Far & Mid World Props (Layer 2 world-anchored props)
+  // World-anchored far/mid props (arches, giant roots, ruins, crystals, waterfalls, mushrooms, rubble)
   for (let i = 0; i < world.props.length; i++) {
     const prop = world.props[i];
     if (prop.layer === 'near') continue;
@@ -76,21 +70,21 @@ export function renderWorldBackdrop(
     renderAmbientProp(ctx, prop, elapsedTime, tremorStrength, fireIntensityBoost);
   }
 
-  // Subtle world section titles in cavern upper space
+  // Subtle world region titles integrated into upper cavern space
   for (let i = 0; i < world.zones.length; i++) {
     const zone = world.zones[i];
     if (zone.x < visLeft - 420 || zone.x > visRight + 240) continue;
     ctx.save();
-    ctx.fillStyle = 'rgba(241, 245, 249, 0.56)';
-    ctx.font = '700 13px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.fillText(zone.title, Math.round(zone.x), 108);
-    ctx.fillStyle = 'rgba(203, 213, 225, 0.42)';
-    ctx.font = '500 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.fillText(zone.subtitle, Math.round(zone.x), 126);
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.62)';
+    ctx.font = '700 13px Georgia, "Times New Roman", serif';
+    ctx.fillText(zone.title, Math.round(zone.x), 110);
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.44)';
+    ctx.font = '500 11px system-ui, -apple-system, sans-serif';
+    ctx.fillText(zone.subtitle, Math.round(zone.x), 127);
     ctx.restore();
   }
 
-  // Layer 3: Pixel-Art Playable Cavern Terrain
+  // Layer 3: Sculpted Playable Cavern Terrain
   for (let i = 0; i < world.platforms.length; i++) {
     const plat = world.platforms[i];
     if (plat.x + plat.width < visLeft || plat.x > visRight) continue;
@@ -114,14 +108,14 @@ export function renderWorldBackdrop(
     renderBeatCue(ctx, cue, beatPhase, biome.accentColor);
   }
 
-  // Lethal Hazards (pixel spikes, animated burning roots, wavy magma cracks)
+  // Hand-Inked Hazards (obsidian spikes, roaring fire beds, incandescent magma cracks)
   for (let i = 0; i < world.hazards.length; i++) {
     const h = world.hazards[i];
     if (h.x + h.width < visLeft || h.x > visRight) continue;
     renderHazard(ctx, h, elapsedTime, fireIntensityBoost);
   }
 
-  // Dynamic Falling Rocks (telegraph -> drop -> shatter)
+  // Dynamic Falling Boulders (telegraph fissure -> tumbling impact)
   for (let i = 0; i < world.fallingRocks.length; i++) {
     const rock = world.fallingRocks[i];
     if (rock.settled) continue;
@@ -129,8 +123,8 @@ export function renderWorldBackdrop(
     renderFallingRock(ctx, rock, elapsedTime);
   }
 
-  // Exterior Daylight Exit
-  if (world.exitX >= visLeft - 360 && world.exitX <= visRight + 360) {
+  // Sunlit Masonry Exterior Exit matching the MP4 ending sequence
+  if (world.exitX >= visLeft - 420 && world.exitX <= visRight + 420) {
     renderExteriorExit(ctx, world.exitX, elapsedTime);
   }
 
@@ -159,8 +153,9 @@ export function renderWorldForeground(
   const visLeft = camX - 240;
   const visRight = camX + viewWidth + 240;
 
-  // Near world-space props (framing vines / exit sunbeam)
+  // Near world-space props (hanging vines / exit golden rays)
   ctx.save();
+  ctx.imageSmoothingEnabled = true;
   ctx.translate(-camX + camOffset.dx + fx.shakeOffsetX, -camOffset.dy + fx.shakeOffsetY);
   for (let i = 0; i < world.props.length; i++) {
     const prop = world.props[i];
@@ -170,7 +165,7 @@ export function renderWorldForeground(
   }
   ctx.restore();
 
-  // Layer 4: Fast Foreground Framing Layer (1.34x parallax)
+  // Layer 4: Fast Foreground Framing Layer (1.32x parallax)
   renderForegroundCavernPlane(
     ctx,
     camX,
@@ -180,7 +175,7 @@ export function renderWorldForeground(
     regionTransition.currentIndex
   );
 
-  // Layer 5: Crisp Pixel Atmospheric Motes (spores, crystal glints, embers, ash, sunlit flecks)
+  // Layer 5: Environmental Atmospheric Effects (spores, collapse dust, glints, embers, sunlit motes)
   renderAtmosphericMotes(
     ctx,
     camX,
@@ -190,14 +185,23 @@ export function renderWorldForeground(
     regionTransition.currentIndex
   );
 
-  // Subtle stepped edge tunnel darkness (keeps center corridor crystal-clear)
+  // Subtle atmospheric darkness vignette (keeps center corridor crystal-clear)
   if (biome.darkness > 0.02) {
     ctx.save();
-    ctx.fillStyle = `rgba(4, 4, 8, ${(biome.darkness * 0.55).toFixed(3)})`;
-    ctx.fillRect(0, 0, viewWidth, 24);
-    ctx.fillRect(0, viewHeight - 24, viewWidth, 24);
-    ctx.fillRect(0, 24, 24, viewHeight - 48);
-    ctx.fillRect(viewWidth - 24, 24, 24, viewHeight - 48);
+    const cx = viewWidth * 0.5;
+    const cy = viewHeight * 0.5;
+    const rad = ctx.createRadialGradient(
+      cx,
+      cy,
+      Math.min(viewWidth, viewHeight) * 0.38,
+      cx,
+      cy,
+      Math.max(viewWidth, viewHeight) * 0.72
+    );
+    rad.addColorStop(0, 'rgba(6, 5, 8, 0)');
+    rad.addColorStop(1, `rgba(5, 4, 7, ${(biome.darkness * 0.92).toFixed(3)})`);
+    ctx.fillStyle = rad;
+    ctx.fillRect(0, 0, viewWidth, viewHeight);
     ctx.restore();
   }
 
@@ -213,7 +217,7 @@ export function renderWorldForeground(
   // Scene 4 Cinematic Darkness Transition (before Gameplay Impact)
   if (fx.darknessAlpha > 0.005) {
     ctx.save();
-    ctx.fillStyle = `rgba(3, 3, 6, ${Math.min(0.96, fx.darknessAlpha)})`;
+    ctx.fillStyle = `rgba(4, 3, 6, ${Math.min(0.96, fx.darknessAlpha)})`;
     ctx.fillRect(0, 0, viewWidth, viewHeight);
     ctx.restore();
   }
@@ -235,13 +239,13 @@ export function renderWorldForeground(
     if (trace.type === 'TAP') {
       const r = 12 + (trace.age / trace.duration) * 26;
       ctx.strokeStyle = '#5ED6E0';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.arc(trace.startX, trace.startY, r, 0, Math.PI * 2);
       ctx.stroke();
     } else {
       ctx.strokeStyle = trace.type === 'SWIPE_UP' ? '#F5C25C' : '#E88B49';
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 3.2;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(trace.startX, trace.startY);
@@ -258,37 +262,39 @@ function renderBeatCue(
   beatPhase: number,
   accentColor: string
 ): void {
-  const pulse = 0.45 + 0.55 * (1 - beatPhase);
-  const cx = snapPx(cue.x);
-  const cy = snapPx(cue.y);
-  const p = PIXEL_SCALE;
+  const pulse = 0.48 + 0.52 * (1 - beatPhase);
+  const cx = cue.x;
+  const cy = cue.y - 16;
 
   ctx.save();
-  ctx.globalAlpha = 0.62 * pulse;
-  ctx.fillStyle = cue.kind === 'switch' ? '#5ED6E0' : accentColor;
+  ctx.globalAlpha = 0.72 * pulse;
+  ctx.strokeStyle = cue.kind === 'switch' ? '#67E8F9' : accentColor;
+  ctx.fillStyle = cue.kind === 'switch' ? 'rgba(103, 232, 249, 0.25)' : 'rgba(251, 191, 36, 0.22)';
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
 
   if (cue.kind === 'jump') {
-    // Pixel-art upward takeoff chevron
-    ctx.fillRect(cx - p, cy - p * 4, p * 2, p);
-    ctx.fillRect(cx - p * 2, cy - p * 3, p, p);
-    ctx.fillRect(cx + p, cy - p * 3, p, p);
-    ctx.fillRect(cx - p * 3, cy - p * 2, p, p);
-    ctx.fillRect(cx + p * 2, cy - p * 2, p, p);
+    ctx.beginPath();
+    ctx.moveTo(cx - 10, cy + 4);
+    ctx.lineTo(cx, cy - 8);
+    ctx.lineTo(cx + 10, cy + 4);
+    ctx.stroke();
   } else if (cue.kind === 'switch') {
-    // Pixel-art cyan diamond pulse for instant Spider switch
-    ctx.fillRect(cx - p, cy - p * 5, p * 2, p);
-    ctx.fillRect(cx - p * 2, cy - p * 4, p, p);
-    ctx.fillRect(cx + p, cy - p * 4, p, p);
-    ctx.fillRect(cx - p * 2, cy - p * 3, p, p);
-    ctx.fillRect(cx + p, cy - p * 3, p, p);
-    ctx.fillRect(cx - p, cy - p * 2, p * 2, p);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 11);
+    ctx.lineTo(cx + 9, cy - 1);
+    ctx.lineTo(cx, cy + 9);
+    ctx.lineTo(cx - 9, cy - 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
   } else {
-    // Pixel-art downward chevron for permeable drop
-    ctx.fillRect(cx - p * 3, cy - p * 4, p, p);
-    ctx.fillRect(cx + p * 2, cy - p * 4, p, p);
-    ctx.fillRect(cx - p * 2, cy - p * 3, p, p);
-    ctx.fillRect(cx + p, cy - p * 3, p, p);
-    ctx.fillRect(cx - p, cy - p * 2, p * 2, p);
+    ctx.beginPath();
+    ctx.moveTo(cx - 10, cy - 6);
+    ctx.lineTo(cx, cy + 6);
+    ctx.lineTo(cx + 10, cy - 6);
+    ctx.stroke();
   }
   ctx.restore();
 }
@@ -302,12 +308,12 @@ function renderAtmosphericMotes(
   regionIndex: number
 ): void {
   const palettes: Array<[string, string]> = [
-    ['#FDE68A', '#F5C25C'], // 0: HOME - golden spores
-    ['#D6D3D1', '#A8A29E'], // 1: FIRST_COLLAPSE - collapse dust
-    ['#5EEAD4', '#E9D5FF'], // 2: CRYSTAL_PASSAGES - crystal glints
+    ['#FDE68A', '#F59E0B'], // 0: HOME - warm golden spores
+    ['#E7E5E4', '#A8A29E'], // 1: FIRST_COLLAPSE - suspended collapse dust
+    ['#67E8F9', '#E9D5FF'], // 2: CRYSTAL_PASSAGES - mineral glints & mist droplets
     ['#7DD3FC', '#A5B4FC'], // 3: DREAM_CAVE - bioluminescent spores
     ['#FB923C', '#FDE047'], // 4: BURNING_ROOTS - rising fire embers
-    ['#78716C', '#F87171'], // 5: COLLAPSING_TUNNEL - soot & red sparks
+    ['#A8A29E', '#F87171'], // 5: COLLAPSING_TUNNEL - tunnel soot & red sparks
     ['#FEF08A', '#FBBF24'], // 6: FINAL_ESCAPE - sunlit motes
   ];
 
@@ -316,30 +322,30 @@ function renderAtmosphericMotes(
   const isFallingAsh = regionIndex === 1 || regionIndex === 5;
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  const count = 28;
+  ctx.imageSmoothingEnabled = true;
+  const count = 26;
   for (let i = 0; i < count; i++) {
     const seed = i * 97.3;
-    const parallaxSpeed = i % 3 === 0 ? 1.25 : 0.65;
-    const speedX = isRisingEmbers ? -72 : isFallingAsh ? -36 : 16;
+    const parallaxSpeed = i % 3 === 0 ? 1.24 : 0.68;
+    const speedX = isRisingEmbers ? -76 : isFallingAsh ? -36 : 18;
     const speedY = isRisingEmbers
-      ? -68
+      ? -66
       : isFallingAsh
-        ? 54
-        : Math.sin(elapsedTime + seed) * 14;
+        ? 48
+        : Math.sin(elapsedTime * 0.9 + seed) * 14;
 
-    const rawRx =
+    const rx =
       (((seed * 17 + elapsedTime * speedX - camX * parallaxSpeed) % viewWidth) + viewWidth) %
       viewWidth;
-    const rawRy =
-      (((seed * 23 + elapsedTime * speedY) % viewHeight) + viewHeight) % viewHeight;
-    const rx = snapPx(rawRx);
-    const ry = snapPx(rawRy);
-    const size = i % 4 === 0 ? PIXEL_SCALE * 2 : PIXEL_SCALE;
-    const alpha = 0.25 + 0.48 * Math.sin(elapsedTime * 2.8 + seed);
-    ctx.globalAlpha = Math.max(0.1, alpha);
+    const ry = (((seed * 23 + elapsedTime * speedY) % viewHeight) + viewHeight) % viewHeight;
+    const radius = i % 5 === 0 ? 3.2 : 1.9;
+    const alpha = 0.2 + 0.45 * Math.sin(elapsedTime * 2.5 + seed);
+
+    ctx.globalAlpha = Math.max(0.08, alpha);
     ctx.fillStyle = i % 2 === 0 ? primary : secondary;
-    ctx.fillRect(rx, ry, size, size);
+    ctx.beginPath();
+    ctx.arc(rx, ry, radius, 0, Math.PI * 2);
+    ctx.fill();
   }
   ctx.restore();
 }
@@ -350,84 +356,142 @@ function renderHazard(
   elapsedTime: number,
   fireIntensityBoost: number
 ): void {
-  const hazardsImg = worldAssets.getReadyImage('hazards_atlas');
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true;
 
   if (h.kind === 'spike_up' || h.kind === 'spike_down') {
-    const rect =
-      h.kind === 'spike_up' ? ATLAS_RECTS.hazards.spike_up : ATLAS_RECTS.hazards.spike_down;
-    if (hazardsImg) {
-      const count = h.width > 58 ? Math.max(2, Math.round(h.width / 36)) : 1;
-      const toothW = h.width / count;
-      for (let i = 0; i < count; i++) {
-        ctx.drawImage(
-          hazardsImg,
-          rect.sx,
-          rect.sy,
-          rect.sw,
-          rect.sh,
-          Math.floor(h.x + i * toothW),
-          Math.floor(h.y),
-          Math.ceil(toothW),
-          Math.ceil(h.height)
-        );
-      }
-    } else {
-      ctx.fillStyle = '#475569';
-      ctx.fillRect(Math.floor(h.x), Math.floor(h.y), Math.ceil(h.width), Math.ceil(h.height));
+    const isUp = h.kind === 'spike_up';
+    const count = h.width > 58 ? Math.max(2, Math.round(h.width / 32)) : 2;
+    const toothW = h.width / count;
+    const baseY = isUp ? h.y + h.height : h.y;
+    const tipY = isUp ? h.y : h.y + h.height;
+
+    // Subtle warning rim glow behind spikes for instant silhouette readability
+    const aura = ctx.createRadialGradient(
+      h.x + h.width * 0.5,
+      h.y + h.height * 0.5,
+      4,
+      h.x + h.width * 0.5,
+      h.y + h.height * 0.5,
+      Math.max(h.width, h.height) * 0.72
+    );
+    aura.addColorStop(0, 'rgba(244, 63, 94, 0.22)');
+    aura.addColorStop(1, 'rgba(244, 63, 94, 0)');
+    ctx.fillStyle = aura;
+    ctx.fillRect(h.x - 10, h.y - 10, h.width + 20, h.height + 20);
+
+    for (let i = 0; i < count; i++) {
+      const sx = h.x + i * toothW;
+      const midX = sx + toothW * 0.5;
+
+      const grad = ctx.createLinearGradient(sx, tipY, sx + toothW, baseY);
+      grad.addColorStop(0, '#E2E8F0');
+      grad.addColorStop(0.28, '#64748B');
+      grad.addColorStop(1, '#1E1B24');
+
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = '#0B080D';
+      ctx.lineWidth = 2.4;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(sx + 1, baseY);
+      ctx.lineTo(midX, tipY);
+      ctx.lineTo(sx + toothW - 1, baseY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner crisp ridge line
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(midX, tipY + (isUp ? 3 : -3));
+      ctx.lineTo(midX - toothW * 0.08, baseY);
+      ctx.stroke();
     }
   } else if (h.kind === 'fire_bed') {
-    const frameIdx = Math.floor(elapsedTime * 9 + h.x * 0.05) % 4;
-    const rect = ATLAS_RECTS.hazards.fire_frames[frameIdx];
     const boost = 1 + fireIntensityBoost * 0.25;
-    const drawH = Math.round(h.height * boost);
-    const drawY = Math.floor(h.y + h.height - drawH);
+    const drawH = h.height * boost;
+    const baseY = h.y + h.height;
+    const drawY = baseY - drawH;
 
-    // Subtle stepped orange pixel glow behind flames
-    ctx.fillStyle = 'rgba(251, 146, 60, 0.22)';
-    ctx.fillRect(snapPx(h.x - 9), snapPx(drawY - 12), snapPx(h.width + 18), snapPx(drawH + 15));
+    // Warm atmospheric fire glow
+    const glow = ctx.createRadialGradient(
+      h.x + h.width * 0.5,
+      baseY - drawH * 0.35,
+      8,
+      h.x + h.width * 0.5,
+      baseY - drawH * 0.35,
+      h.width * 0.72
+    );
+    glow.addColorStop(0, 'rgba(251, 146, 60, 0.44)');
+    glow.addColorStop(0.6, 'rgba(234, 88, 12, 0.18)');
+    glow.addColorStop(1, 'rgba(234, 88, 12, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(h.x - 24, drawY - 26, h.width + 48, drawH + 34);
 
-    if (hazardsImg) {
-      drawTiledAtlasHorizontal(
-        ctx,
-        hazardsImg,
-        rect.sx,
-        rect.sy,
-        rect.sw,
-        rect.sh,
-        h.x,
-        drawY,
-        h.width,
-        drawH,
-        2
-      );
-    } else {
+    // Painted layered fire tongues
+    const tongues = Math.max(4, Math.round(h.width / 22));
+    const segW = h.width / tongues;
+    for (let i = 0; i < tongues; i++) {
+      const tx = h.x + (i + 0.5) * segW;
+      const flicker = Math.sin(elapsedTime * 12 + i * 1.9 + h.x * 0.03) * 7;
+      const tipY = drawY + flicker - (i % 2 === 0 ? 6 : 0);
+
+      // Outer crimson-orange flame tongue
       ctx.fillStyle = '#EA580C';
-      ctx.fillRect(Math.floor(h.x), drawY, Math.ceil(h.width), drawH);
+      ctx.strokeStyle = '#431407';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(tx - segW * 0.62, baseY);
+      ctx.quadraticCurveTo(tx - segW * 0.4, baseY - drawH * 0.6, tx, tipY);
+      ctx.quadraticCurveTo(tx + segW * 0.4, baseY - drawH * 0.6, tx + segW * 0.62, baseY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner incandescent amber-gold flame core
+      ctx.fillStyle = '#FACC15';
+      ctx.beginPath();
+      ctx.moveTo(tx - segW * 0.32, baseY);
+      ctx.quadraticCurveTo(tx - segW * 0.18, baseY - drawH * 0.4, tx, tipY + drawH * 0.28);
+      ctx.quadraticCurveTo(tx + segW * 0.18, baseY - drawH * 0.4, tx + segW * 0.32, baseY);
+      ctx.closePath();
+      ctx.fill();
     }
   } else if (h.kind === 'magma_crack') {
     const pulse = 0.72 + 0.28 * Math.sin(elapsedTime * 6 + h.x * 0.02);
-    const rect = ATLAS_RECTS.hazards.magma_crack;
-    ctx.globalAlpha = pulse;
-    if (hazardsImg) {
-      drawTiledAtlasHorizontal(
-        ctx,
-        hazardsImg,
-        rect.sx,
-        rect.sy,
-        rect.sw,
-        rect.sh,
-        h.x,
-        h.y,
-        h.width,
-        Math.max(h.height, 21),
-        PIXEL_SCALE
-      );
-    } else {
-      ctx.fillStyle = '#EF4444';
-      ctx.fillRect(Math.floor(h.x), Math.floor(h.y + 3), Math.ceil(h.width), 12);
-    }
+    const cy = h.y + h.height * 0.5;
+    const aura = ctx.createRadialGradient(
+      h.x + h.width * 0.5,
+      cy,
+      4,
+      h.x + h.width * 0.5,
+      cy,
+      h.width * 0.65
+    );
+    aura.addColorStop(0, `rgba(251, 146, 60, ${(0.45 * pulse).toFixed(3)})`);
+    aura.addColorStop(1, 'rgba(239, 68, 68, 0)');
+    ctx.fillStyle = aura;
+    ctx.fillRect(h.x - 16, h.y - 18, h.width + 32, h.height + 36);
+
+    ctx.fillStyle = '#2A0E0A';
+    ctx.strokeStyle = '#0E0605';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.roundRect(h.x, h.y + 3, h.width, 13, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = `rgba(249, 115, 22, ${pulse.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.roundRect(h.x + 5, h.y + 5, Math.max(8, h.width - 10), 8, 4);
+    ctx.fill();
+
+    ctx.fillStyle = '#FEF08A';
+    ctx.beginPath();
+    ctx.roundRect(h.x + 12, h.y + 7, Math.max(4, h.width - 24), 4, 2);
+    ctx.fill();
   }
 
   ctx.restore();
@@ -439,50 +503,60 @@ function renderFallingRock(
   elapsedTime: number
 ): void {
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true;
 
   const variant = rock.id.length % 2;
 
   if (rock.state === 'idle') {
-    drawPixelBoulder(ctx, rock.x, rock.y, rock.width, rock.height * 0.8, 0, variant);
+    drawPainterlyBoulder(ctx, rock.x, rock.y, rock.width, rock.height * 0.8, 0, variant);
     ctx.restore();
     return;
   }
 
   if (rock.state === 'telegraph') {
-    const shakeX = snapPx(Math.sin(elapsedTime * 58) * 4);
-    const cx = snapPx(rock.x + rock.width * 0.5);
+    const shakeX = Math.sin(elapsedTime * 54) * 3.5;
+    const cx = rock.x + rock.width * 0.5;
 
-    // Pixel ceiling fissure telegraph
-    ctx.fillStyle = 'rgba(251, 146, 60, 0.85)';
-    ctx.fillRect(snapPx(rock.x - 12), 72, PIXEL_SCALE * 3, PIXEL_SCALE);
-    ctx.fillRect(snapPx(rock.x), 75, PIXEL_SCALE * 4, PIXEL_SCALE);
-    ctx.fillRect(cx - PIXEL_SCALE, 78, PIXEL_SCALE * 3, PIXEL_SCALE * 2);
-    ctx.fillRect(snapPx(rock.x + rock.width - 12), 75, PIXEL_SCALE * 4, PIXEL_SCALE);
-    ctx.fillRect(snapPx(rock.x + rock.width + 3), 72, PIXEL_SCALE * 3, PIXEL_SCALE);
+    // Glowing ceiling fissure telegraph
+    ctx.strokeStyle = 'rgba(251, 146, 60, 0.9)';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(rock.x - 14, 72);
+    ctx.lineTo(rock.x + 4, 78);
+    ctx.lineTo(cx, 83);
+    ctx.lineTo(rock.x + rock.width - 4, 78);
+    ctx.lineTo(rock.x + rock.width + 14, 72);
+    ctx.stroke();
 
-    // Dashed pixel trajectory line
-    ctx.fillStyle = 'rgba(248, 113, 113, 0.42)';
-    for (let dy = Math.floor(rock.y + rock.height); dy < rock.targetY; dy += 18) {
-      ctx.fillRect(cx - 1, dy, PIXEL_SCALE, 9);
-    }
+    // Dashed warning trajectory
+    ctx.strokeStyle = 'rgba(248, 113, 113, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([7, 7]);
+    ctx.beginPath();
+    ctx.moveTo(cx, rock.y + rock.height);
+    ctx.lineTo(cx, rock.targetY);
+    ctx.stroke();
+    ctx.setLineDash([]);
 
-    // Trickle pixel pebbles warning
-    const pebbleY = ((elapsedTime * 220) % 90) + rock.y + rock.height;
+    // Warning pebbles trickling downward
+    const pebbleY = ((elapsedTime * 230) % 95) + rock.y + rock.height;
     ctx.fillStyle = '#A8A29E';
-    ctx.fillRect(cx - 9, snapPx(pebbleY), PIXEL_SCALE, PIXEL_SCALE);
-    ctx.fillRect(cx + 6, snapPx(pebbleY + 24), PIXEL_SCALE, PIXEL_SCALE);
+    ctx.beginPath();
+    ctx.arc(cx - 9, pebbleY, 2.5, 0, Math.PI * 2);
+    ctx.arc(cx + 7, pebbleY + 26, 2, 0, Math.PI * 2);
+    ctx.fill();
 
-    drawPixelBoulder(ctx, rock.x + shakeX, rock.y, rock.width, rock.height, 0, variant);
+    drawPainterlyBoulder(ctx, rock.x + shakeX, rock.y, rock.width, rock.height, 0, variant);
     ctx.restore();
     return;
   }
 
-  drawPixelBoulder(ctx, rock.x, rock.y, rock.width, rock.height, rock.rotation, variant);
+  drawPainterlyBoulder(ctx, rock.x, rock.y, rock.width, rock.height, rock.rotation, variant);
   ctx.restore();
 }
 
-function drawPixelBoulder(
+function drawPainterlyBoulder(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -491,33 +565,24 @@ function drawPixelBoulder(
   rotation: number,
   variant: number
 ): void {
-  const boulderImg = worldAssets.getReadyImage('boulders_atlas');
-  const cx = Math.round(x + w * 0.5);
-  const cy = Math.round(y + h * 0.5);
+  const stamp = worldAssets.boulders[variant % Math.max(1, worldAssets.boulders.length)];
+  const cx = x + w * 0.5;
+  const cy = y + h * 0.5;
 
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
   ctx.translate(cx, cy);
-  // Quantize rotation to clean pixel steps for retro crispness
-  const quantizedRot = Math.round(rotation / 0.25) * 0.25;
-  ctx.rotate(quantizedRot);
+  ctx.rotate(rotation);
 
-  if (boulderImg) {
-    const r = ATLAS_RECTS.boulders[variant % 2];
-    ctx.drawImage(
-      boulderImg,
-      r.sx,
-      r.sy,
-      r.sw,
-      r.sh,
-      -Math.round(w * 0.5),
-      -Math.round(h * 0.5),
-      Math.round(w),
-      Math.round(h)
-    );
+  if (stamp) {
+    ctx.drawImage(stamp, -w * 0.5, -h * 0.5, w, h);
   } else {
     ctx.fillStyle = '#4A3830';
-    ctx.fillRect(-Math.round(w * 0.45), -Math.round(h * 0.45), Math.round(w * 0.9), Math.round(h * 0.9));
+    ctx.strokeStyle = '#120C09';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, w * 0.46, h * 0.46, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
   }
   ctx.restore();
 }
@@ -527,24 +592,32 @@ function renderExteriorExit(
   exitX: number,
   elapsedTime: number
 ): void {
-  const pulse = 0.82 + 0.18 * Math.sin(elapsedTime * 3.5);
+  const pulse = 0.85 + 0.15 * Math.sin(elapsedTime * 3.2);
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true;
 
-  // Pixel-stepped vertical golden daylight columns opening to the outside world
-  const colW = 24;
-  const startX = snapPx(exitX - 240);
-  const totalCols = 28;
-  for (let i = 0; i < totalCols; i++) {
-    const t = i / (totalCols - 1);
-    const alpha = Math.min(0.95, Math.pow(t, 1.45) * 0.92 * pulse);
-    if (alpha <= 0.02) continue;
-    ctx.fillStyle =
-      t > 0.72
-        ? `rgba(255, 251, 235, ${alpha.toFixed(3)})`
-        : `rgba(254, 240, 138, ${alpha.toFixed(3)})`;
-    ctx.fillRect(startX + i * colW, 0, colW, 620);
-  }
+  // Blazing golden daylight wash pouring through the final stone breach
+  const glowGrad = ctx.createLinearGradient(exitX - 320, 0, exitX + 420, 0);
+  glowGrad.addColorStop(0, 'rgba(251, 191, 36, 0)');
+  glowGrad.addColorStop(0.35, `rgba(253, 224, 71, ${(0.28 * pulse).toFixed(3)})`);
+  glowGrad.addColorStop(0.7, `rgba(254, 243, 199, ${(0.68 * pulse).toFixed(3)})`);
+  glowGrad.addColorStop(1, `rgba(255, 251, 235, ${(0.95 * pulse).toFixed(3)})`);
+  ctx.fillStyle = glowGrad;
+  ctx.fillRect(exitX - 320, 0, 820, 620);
+
+  // Hand-inked stone masonry gateway frame flanking the sunlit opening (MP4 final frame)
+  const archX = exitX - 180;
+  ctx.fillStyle = '#38271B';
+  ctx.strokeStyle = '#120B08';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(archX, 0);
+  ctx.lineTo(archX + 76, 0);
+  ctx.lineTo(archX + 54, 620);
+  ctx.lineTo(archX - 10, 620);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
 
   ctx.restore();
 }
