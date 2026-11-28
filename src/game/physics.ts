@@ -1,6 +1,8 @@
 import {
   GAME_CONFIG,
+  type FallingRock,
   type GravityDirection,
+  type Hazard,
   type Platform,
   type PlayerState,
   type SurfaceType,
@@ -14,6 +16,12 @@ export interface PhysicsStepResult {
 export interface ActionResult {
   ok: boolean;
   reason: string;
+}
+
+export interface RockImpactEvent {
+  x: number;
+  y: number;
+  width: number;
 }
 
 export function createInitialPlayer(spawnX: number, spawnY: number): PlayerState {
@@ -30,11 +38,14 @@ export function createInitialPlayer(spawnX: number, spawnY: number): PlayerState
     groundedPlatformId: null,
     blockedByWall: false,
     runCycle: 0,
+    tailPhase: 0,
+    animState: 'run',
     dropThroughPlatformId: null,
     dropThroughTimer: 0,
     coyoteTimer: 0,
     switchBeam: null,
     blockedFlashTimer: 0,
+    deathTimer: 0,
   };
 }
 
@@ -58,7 +69,6 @@ export function stepPlayerPhysics(
 ): PhysicsStepResult {
   const wasGrounded = player.isGrounded;
 
-  // Update transient timers
   if (player.dropThroughTimer > 0) {
     player.dropThroughTimer = Math.max(0, player.dropThroughTimer - dt);
     if (player.dropThroughTimer === 0) {
@@ -83,8 +93,9 @@ export function stepPlayerPhysics(
   for (let i = 0; i < platforms.length; i++) {
     const plat = platforms[i];
     if (plat.surface !== 'solid') continue;
+    // Spatial fast skip for long levels
+    if (plat.x > player.x + player.width + 40 || plat.x + plat.width < player.x - 40) continue;
 
-    // Slight vertical inset prevents catching on flush horizontal floor/ceiling seams
     const vertOverlap =
       player.y + player.height > plat.y + 1 && player.y < plat.y + plat.height - 1;
     if (!vertOverlap) continue;
@@ -92,7 +103,18 @@ export function stepPlayerPhysics(
     if (player.x + player.width > plat.x && prevX + player.width <= plat.x + 8) {
       player.x = plat.x - player.width;
       player.blockedByWall = true;
-    } else if (rectsOverlap(player.x, player.y, player.width, player.height, plat.x, plat.y, plat.width, plat.height)) {
+    } else if (
+      rectsOverlap(
+        player.x,
+        player.y,
+        player.width,
+        player.height,
+        plat.x,
+        plat.y,
+        plat.width,
+        plat.height
+      )
+    ) {
       player.x = plat.x - player.width;
       player.blockedByWall = true;
     }
@@ -115,10 +137,10 @@ export function stepPlayerPhysics(
   player.groundedSurface = null;
   player.groundedPlatformId = null;
 
-  // Resolve solid platforms (both floor-top and ceiling-bottom)
   for (let i = 0; i < platforms.length; i++) {
     const plat = platforms[i];
     if (plat.surface !== 'solid') continue;
+    if (plat.x > player.x + player.width + 20 || plat.x + plat.width < player.x - 20) continue;
 
     const horizOverlap =
       player.x + player.width > plat.x + 0.5 && player.x < plat.x + plat.width - 0.5;
@@ -146,11 +168,12 @@ export function stepPlayerPhysics(
     }
   }
 
-  // Resolve permeable one-way platforms (only solid from above when gravityDir === 1 and falling)
+  // Permeable one-way platforms (from above when gravityDir === 1)
   if (player.gravityDir === 1 && player.vy >= 0) {
     for (let i = 0; i < platforms.length; i++) {
       const plat = platforms[i];
       if (plat.surface !== 'permeable') continue;
+      if (plat.x > player.x + player.width + 20 || plat.x + plat.width < player.x - 20) continue;
 
       if (plat.id === player.dropThroughPlatformId) {
         if (player.y > plat.y + plat.height) {
@@ -174,14 +197,18 @@ export function stepPlayerPhysics(
     }
   }
 
-  // Update coyote time and running animation phase
+  player.tailPhase += dt * 7;
+
   if (player.isGrounded) {
     player.coyoteTimer = GAME_CONFIG.COYOTE_TIME;
     if (!player.blockedByWall) {
-      player.runCycle += dt * 13;
+      player.runCycle += dt * 14;
     }
+    player.animState = 'run';
   } else {
     player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+    const movingAwayFromGravity = player.vy * player.gravityDir < 0;
+    player.animState = movingAwayFromGravity ? 'jump' : 'fall';
   }
 
   const fellOut =
@@ -203,6 +230,7 @@ export function attemptJump(player: PlayerState): ActionResult {
   player.groundedSurface = null;
   player.groundedPlatformId = null;
   player.coyoteTimer = 0;
+  player.animState = 'jump';
   return {
     ok: true,
     reason: player.gravityDir === 1 ? 'Salto desde suelo' : 'Salto desde techo',
@@ -228,6 +256,7 @@ export function attemptDropThrough(player: PlayerState): ActionResult {
   player.groundedPlatformId = null;
   player.coyoteTimer = 0;
   player.vy = Math.max(player.vy, 150);
+  player.animState = 'fall';
 
   return { ok: true, reason: 'Atravesó plataforma permeable' };
 }
@@ -250,7 +279,6 @@ function findOppositeSurface(
   let bestTargetY = 0;
 
   if (nextDir === -1) {
-    // Switching UPWARD: find closest solid underside above player's top
     let closestBottom = -Infinity;
     for (let i = 0; i < platforms.length; i++) {
       const plat = platforms[i];
@@ -266,7 +294,6 @@ function findOppositeSurface(
     if (!bestPlat) return null;
     bestTargetY = closestBottom;
   } else {
-    // Switching DOWNWARD: find closest solid or permeable top below player's bottom
     let closestTop = Infinity;
     for (let i = 0; i < platforms.length; i++) {
       const plat = platforms[i];
@@ -285,7 +312,6 @@ function findOppositeSurface(
     return null;
   }
 
-  // Verify destination AABB has zero overlap with any solid geometry
   for (let i = 0; i < platforms.length; i++) {
     const plat = platforms[i];
     if (plat.surface !== 'solid') continue;
@@ -338,6 +364,7 @@ export function attemptGravitySwitch(
   player.coyoteTimer = GAME_CONFIG.COYOTE_TIME;
   player.dropThroughPlatformId = null;
   player.dropThroughTimer = 0;
+  player.animState = 'switch';
 
   player.switchBeam = {
     x: player.x + player.width * 0.5,
@@ -355,4 +382,123 @@ export function attemptGravitySwitch(
         ? 'Cambio instantáneo -> Techo'
         : `Cambio instantáneo -> ${hit.surface === 'permeable' ? 'Plataforma' : 'Suelo'}`,
   };
+}
+
+export function stepFallingRocks(
+  rocks: FallingRock[],
+  playerX: number,
+  musicTime: number,
+  dt: number
+): RockImpactEvent[] {
+  const impacts: RockImpactEvent[] = [];
+
+  for (let i = 0; i < rocks.length; i++) {
+    const rock = rocks[i];
+    if (rock.state === 'landed') continue;
+
+    if (rock.state === 'idle') {
+      const triggeredByX = rock.triggerX !== undefined && playerX >= rock.triggerX;
+      const triggeredByTime = rock.triggerTime !== undefined && musicTime >= rock.triggerTime;
+      if (triggeredByX || triggeredByTime) {
+        rock.state = rock.telegraphDuration > 0 ? 'telegraph' : 'falling';
+        rock.telegraphTimer = rock.telegraphDuration;
+      }
+      continue;
+    }
+
+    if (rock.state === 'telegraph') {
+      rock.telegraphTimer -= dt;
+      if (rock.telegraphTimer <= 0) {
+        rock.state = 'falling';
+      }
+      continue;
+    }
+
+    if (rock.state === 'falling') {
+      rock.vy = Math.min(960, rock.vy + 1650 * dt);
+      rock.y += rock.vy * dt;
+      rock.rotation += rock.rotSpeed * dt;
+
+      if (rock.y + rock.height >= rock.targetY) {
+        rock.y = rock.targetY - rock.height;
+        rock.vy = 0;
+        rock.state = 'landed';
+        rock.settled = true;
+        rock.lethal = false;
+        impacts.push({
+          x: rock.x + rock.width * 0.5,
+          y: rock.targetY,
+          width: rock.width,
+        });
+      }
+    }
+  }
+
+  return impacts;
+}
+
+export function checkHazardCollision(
+  player: PlayerState,
+  hazards: Hazard[],
+  fallingRocks: FallingRock[]
+): string | null {
+  // Forgiving core player hitbox (slightly inset from soft ears/tail edges)
+  const px = player.x + 7;
+  const py = player.y + 6;
+  const pw = player.width - 14;
+  const ph = player.height - 10;
+
+  for (let i = 0; i < hazards.length; i++) {
+    const h = hazards[i];
+    if (h.x > player.x + player.width + 40 || h.x + h.width < player.x - 40) continue;
+
+    if (h.kind === 'spike_up') {
+      // Triangular tapered spike hitbox so tip grazing is fair
+      const insetX = Math.max(6, h.width * 0.22);
+      const insetTop = Math.max(8, h.height * 0.24);
+      if (rectsOverlap(px, py, pw, ph, h.x + insetX, h.y + insetTop, h.width - insetX * 2, h.height - insetTop)) {
+        return 'Roca afilada en suelo';
+      }
+    } else if (h.kind === 'spike_down') {
+      const insetX = Math.max(6, h.width * 0.22);
+      const insetBottom = Math.max(8, h.height * 0.24);
+      if (rectsOverlap(px, py, pw, ph, h.x + insetX, h.y, h.width - insetX * 2, h.height - insetBottom)) {
+        return 'Estalactita afilada';
+      }
+    } else if (h.kind === 'fire_bed') {
+      const insetX = 8;
+      const insetTop = Math.max(10, h.height * 0.3);
+      if (rectsOverlap(px, py, pw, ph, h.x + insetX, h.y + insetTop, h.width - insetX * 2, h.height - insetTop)) {
+        return 'Raíz incendiada';
+      }
+    } else if (h.kind === 'magma_crack') {
+      if (rectsOverlap(px, py, pw, ph, h.x + 6, h.y + 4, h.width - 12, h.height)) {
+        return 'Grieta incandescente';
+      }
+    }
+  }
+
+  for (let i = 0; i < fallingRocks.length; i++) {
+    const rock = fallingRocks[i];
+    if (!rock.lethal || rock.state !== 'falling') continue;
+    if (rock.x > player.x + player.width + 40 || rock.x + rock.width < player.x - 40) continue;
+
+    const inset = 7;
+    if (
+      rectsOverlap(
+        px,
+        py,
+        pw,
+        ph,
+        rock.x + inset,
+        rock.y + inset,
+        Math.max(10, rock.width - inset * 2),
+        Math.max(10, rock.height - inset * 2)
+      )
+    ) {
+      return 'Roca desprendida';
+    }
+  }
+
+  return null;
 }

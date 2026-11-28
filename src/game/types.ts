@@ -10,7 +10,37 @@ export type PlatformKind =
   | 'wall'
   | 'obstacle'
   | 'permeable'
-  | 'lower_platform';
+  | 'lower_platform'
+  | 'root_bridge'
+  | 'crystal_ledge'
+  | 'mushroom_cap';
+
+export type GamePhase =
+  | 'INTRO_CALM'
+  | 'INTRO_TREMORS'
+  | 'INTRO_COLLAPSE'
+  | 'PLAYING'
+  | 'PAUSED'
+  | 'DEAD'
+  | 'VICTORY';
+
+export type WorldSectionId =
+  | 'HOME'
+  | 'FIRST_COLLAPSE'
+  | 'CRYSTAL_PASSAGES'
+  | 'DREAM_CAVE'
+  | 'BURNING_ROOTS'
+  | 'COLLAPSING_TUNNEL'
+  | 'FINAL_ESCAPE';
+
+export type PlayerAnimState =
+  | 'sleep'
+  | 'alert'
+  | 'run'
+  | 'jump'
+  | 'fall'
+  | 'switch'
+  | 'dead';
 
 export interface Platform {
   id: string;
@@ -20,6 +50,97 @@ export interface Platform {
   height: number;
   surface: SurfaceType;
   kind: PlatformKind;
+}
+
+export type HazardKind = 'spike_up' | 'spike_down' | 'fire_bed' | 'magma_crack';
+
+export interface Hazard {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  kind: HazardKind;
+  intensity?: number;
+}
+
+export interface FallingRock {
+  id: string;
+  x: number;
+  y: number;
+  startY: number;
+  targetY: number;
+  width: number;
+  height: number;
+  vy: number;
+  rotation: number;
+  rotSpeed: number;
+  triggerX?: number;
+  triggerTime?: number;
+  telegraphDuration: number;
+  telegraphTimer: number;
+  state: 'idle' | 'telegraph' | 'falling' | 'landed';
+  lethal: boolean;
+  settled: boolean;
+}
+
+export type AmbientPropKind =
+  | 'giant_root'
+  | 'burning_root'
+  | 'ruin_pillar'
+  | 'crystal_cluster'
+  | 'glow_mushroom'
+  | 'waterfall'
+  | 'hanging_vine'
+  | 'wall_crack'
+  | 'sunbeam'
+  | 'home_hollow';
+
+export interface AmbientProp {
+  id: string;
+  kind: AmbientPropKind;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  layer: 'far' | 'mid' | 'near';
+  colorVariant?: number;
+  flipX?: boolean;
+  inverted?: boolean;
+  seed: number;
+}
+
+export type MusicEventType =
+  | 'CAMERA_SHAKE'
+  | 'COLLAPSE_BURST'
+  | 'TRIGGER_ROCK'
+  | 'FIRE_SURGE'
+  | 'CRACK_EXPAND'
+  | 'LIGHT_PULSE';
+
+export interface MusicTimelineEvent {
+  id: string;
+  time: number;
+  type: MusicEventType;
+  x?: number;
+  y?: number;
+  duration?: number;
+  intensity: number;
+  targetId?: string;
+  triggered: boolean;
+}
+
+export interface BiomePalette {
+  sectionId: WorldSectionId;
+  name: string;
+  startX: number;
+  bgTop: string;
+  bgBottom: string;
+  farSilhouette: string;
+  stoneFill: string;
+  stoneEdge: string;
+  ambientGlow: string;
+  accentColor: string;
 }
 
 export interface ZoneMarker {
@@ -35,6 +156,25 @@ export interface LevelDefinition {
   spawnX: number;
   spawnY: number;
   platforms: Platform[];
+  zones: ZoneMarker[];
+}
+
+export interface WorldDefinition {
+  id: string;
+  name: string;
+  musicUrl: string;
+  length: number;
+  introSpawnX: number;
+  introSpawnY: number;
+  gameplayStartX: number;
+  gameplayStartY: number;
+  exitX: number;
+  biomes: BiomePalette[];
+  platforms: Platform[];
+  hazards: Hazard[];
+  fallingRocks: FallingRock[];
+  props: AmbientProp[];
+  musicTimeline: MusicTimelineEvent[];
   zones: ZoneMarker[];
 }
 
@@ -56,6 +196,7 @@ export interface DustParticle {
   age: number;
   duration: number;
   color: string;
+  gravityFactor?: number;
 }
 
 export interface PlayerState {
@@ -71,11 +212,14 @@ export interface PlayerState {
   groundedPlatformId: string | null;
   blockedByWall: boolean;
   runCycle: number;
+  tailPhase: number;
+  animState: PlayerAnimState;
   dropThroughPlatformId: string | null;
   dropThroughTimer: number;
   coyoteTimer: number;
   switchBeam: SwitchBeamEffect | null;
   blockedFlashTimer: number;
+  deathTimer: number;
 }
 
 export interface GestureEvent {
@@ -110,7 +254,13 @@ export interface DebugSnapshot {
   lastGesture: GestureType | null;
   lastOutcome: string;
   fps: number;
-  lap: number;
+  phase: GamePhase;
+  sectionName: string;
+  musicTime: number;
+  musicDuration: number;
+  musicLoaded: boolean;
+  audioUnlocked: boolean;
+  progressPct: number;
   paused: boolean;
   muted: boolean;
 }
@@ -123,8 +273,11 @@ export const GAME_CONFIG = {
   GRAVITY: 2100,
   JUMP_SPEED: 710,
   MAX_FALL_SPEED: 980,
-  COYOTE_TIME: 0.075,
+  COYOTE_TIME: 0.08,
   DROP_THROUGH_TIME: 0.28,
   FIXED_DT: 1 / 120,
   MAX_FRAME_DT: 0.05,
+  INTRO_CALM_DURATION: 4.2,
+  INTRO_TREMORS_DURATION: 4.5,
+  INTRO_COLLAPSE_DURATION: 1.0,
 } as const;

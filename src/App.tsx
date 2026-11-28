@@ -1,21 +1,27 @@
-import { Pause, Play, RotateCcw, Terminal, Volume2, VolumeX } from 'lucide-react';
+import { Pause, Play, RotateCcw, SkipForward, Terminal, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { GameEngine } from './game/engine';
 import type { DebugSnapshot, GestureType } from './game/types';
 
 const INITIAL_DEBUG: DebugSnapshot = {
-  x: 110,
+  x: 215,
   y: 582,
-  vx: 295,
+  vx: 0,
   vy: 0,
   gravityDir: 1,
-  isGrounded: false,
-  groundedSurface: null,
+  isGrounded: true,
+  groundedSurface: 'solid',
   blockedByWall: false,
   lastGesture: null,
-  lastOutcome: 'Listo · Avance automático',
+  lastOutcome: 'Presentación del hogar',
   fps: 60,
-  lap: 1,
+  phase: 'INTRO_CALM',
+  sectionName: 'Sección 1 · Estancia Inicial',
+  musicTime: 0,
+  musicDuration: 0,
+  musicLoaded: false,
+  audioUnlocked: false,
+  progressPct: 0,
   paused: false,
   muted: false,
 };
@@ -28,6 +34,11 @@ function formatGestureLabel(gesture: GestureType | null): string {
 }
 
 function formatStateLabel(snapshot: DebugSnapshot): string {
+  if (snapshot.phase === 'INTRO_CALM') return 'Intro · Calma en hogar';
+  if (snapshot.phase === 'INTRO_TREMORS') return 'Intro · Primeros temblores';
+  if (snapshot.phase === 'INTRO_COLLAPSE') return 'Intro · Gran derrumbe';
+  if (snapshot.phase === 'DEAD') return 'Impacto fatal';
+  if (snapshot.phase === 'VICTORY') return 'Escape completado';
   if (snapshot.blockedByWall) {
     return snapshot.isGrounded ? 'Detenido en pared' : 'En aire (pared)';
   }
@@ -35,16 +46,23 @@ function formatStateLabel(snapshot: DebugSnapshot): string {
     return 'En el aire';
   }
   if (snapshot.groundedSurface === 'permeable') {
-    return 'Sobre plataforma permeable';
+    return 'Plataforma permeable';
   }
   return snapshot.gravityDir === 1 ? 'Sobre suelo sólido' : 'Adherido al techo';
+}
+
+function formatMusicTime(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  const cs = Math.floor((sec % 1) * 100);
+  return `${m}:${String(s).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
 }
 
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<GameEngine | null>(null);
 
-  const [debugVisible, setDebugVisible] = useState(true);
+  const [debugVisible, setDebugVisible] = useState(false);
   const [debug, setDebug] = useState<DebugSnapshot>(INITIAL_DEBUG);
 
   useEffect(() => {
@@ -67,29 +85,110 @@ export default function App() {
     e.stopPropagation();
   };
 
+  const isIntroPhase =
+    debug.phase === 'INTRO_CALM' ||
+    debug.phase === 'INTRO_TREMORS' ||
+    debug.phase === 'INTRO_COLLAPSE';
+
+  const waitingAudioTap =
+    debug.phase === 'INTRO_COLLAPSE' && (!debug.audioUnlocked || !debug.musicLoaded);
+
   return (
     <main className="relative w-full h-dvh overflow-hidden bg-[#0b0e16] touch-none select-none">
       <canvas
         ref={canvasRef}
         className="block w-full h-full touch-none select-none cursor-pointer"
-        aria-label="Lienzo de juego prototipo etapa 1"
+        aria-label="Escape: Rhythm Runner — Mundo 1: El Hogar Derrumbado"
       />
 
-      {/* Temporary debug telemetry overlay (pointer-events-none so gestures pass straight through to canvas) */}
+      {/* Minimal narrative cue during intro (unobtrusive, pointer-events-none) */}
+      {isIntroPhase && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-7 z-10 flex flex-col items-center gap-1.5 px-4 text-center">
+          <p className="text-xs font-medium tracking-wide text-amber-200/85 drop-shadow">
+            {debug.phase === 'INTRO_CALM' && 'Mundo 1 · El Hogar Derrumbado'}
+            {debug.phase === 'INTRO_TREMORS' && 'Algo tiembla bajo las raíces...'}
+            {debug.phase === 'INTRO_COLLAPSE' &&
+              (waitingAudioTap
+                ? 'Toca la pantalla para iniciar la huida con música'
+                : '¡El techo cede! Prepárate para correr')}
+          </p>
+          {!debug.audioUnlocked && debug.phase !== 'INTRO_COLLAPSE' && (
+            <p className="text-[11px] text-slate-300/75 drop-shadow">
+              Toca en cualquier lugar para activar el sonido
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* Subtle top progress hairline during active run */}
+      {(debug.phase === 'PLAYING' || debug.phase === 'PAUSED') && (
+        <div className="pointer-events-none fixed top-0 inset-x-0 z-10 h-1 bg-slate-900/60">
+          <div
+            className="h-full bg-amber-400/90 transition-[width] duration-100"
+            style={{ width: `${debug.progressPct}%` }}
+          />
+        </div>
+      )}
+
+      {/* Victory banner at exterior exit */}
+      {debug.phase === 'VICTORY' && (
+        <div
+          onPointerDown={stopCanvasPointer}
+          className="fixed inset-0 z-20 flex items-center justify-center bg-slate-950/60 p-6 backdrop-blur-xs"
+        >
+          <div className="max-w-sm rounded-xl border border-amber-400/35 bg-slate-950/90 p-6 text-center shadow-2xl">
+            <p className="text-xs font-semibold tracking-wider text-amber-400 uppercase">
+              Mundo 1 Completado
+            </p>
+            <h1 className="mt-1.5 text-xl font-bold text-slate-100">
+              Escapaste del Hogar Derrumbado
+            </h1>
+            <p className="mt-2 text-sm text-slate-300">
+              Alcanzaste la salida al exterior tras sobrevivir al colapso subterráneo.
+            </p>
+            <div className="mt-5 flex items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => engineRef.current?.resetToGameplay()}
+                className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950 transition-colors hover:bg-amber-400 whitespace-nowrap cursor-pointer"
+              >
+                Jugar de nuevo
+              </button>
+              <button
+                type="button"
+                onClick={() => engineRef.current?.replayFromIntro()}
+                className="rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-medium text-slate-200 transition-colors hover:bg-slate-800 whitespace-nowrap cursor-pointer"
+              >
+                Ver historia
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Temporary debug telemetry overlay */}
       {debugVisible && (
         <aside
           aria-label="Panel de depuración temporal"
-          className="pointer-events-none fixed top-3 left-3 z-10 w-64 rounded-lg border border-slate-700/70 bg-slate-950/75 px-3 py-2.5 text-xs text-slate-200 backdrop-blur-sm font-mono tabular-nums"
+          className="pointer-events-none fixed top-3 left-3 z-10 w-68 rounded-lg border border-slate-700/70 bg-slate-950/80 px-3 py-2.5 text-xs text-slate-200 backdrop-blur-sm font-mono tabular-nums"
         >
           <div className="mb-1.5 flex items-center justify-between border-b border-slate-800 pb-1 text-[11px] font-semibold tracking-wide text-amber-400">
-            <span>DEPURACIÓN TEMPORAL</span>
+            <span>DEPURACIÓN · MUNDO 1</span>
             <span className="text-slate-400">{debug.fps} FPS</span>
           </div>
 
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[11px] leading-tight">
+            <dt className="text-slate-400">Sección</dt>
+            <dd className="truncate text-right text-amber-200">{debug.sectionName}</dd>
+
+            <dt className="text-slate-400">Música</dt>
+            <dd className="text-right text-cyan-300">
+              {formatMusicTime(debug.musicTime)} / {formatMusicTime(debug.musicDuration)}
+            </dd>
+
             <dt className="text-slate-400">Posición</dt>
             <dd className="text-right text-slate-100">
-              x: {debug.x} · y: {debug.y}
+              x: {debug.x} · y: {debug.y} ({debug.progressPct}%)
             </dd>
 
             <dt className="text-slate-400">Velocidad</dt>
@@ -116,11 +215,23 @@ export default function App() {
         </aside>
       )}
 
-      {/* Minimal utility controls (debug toggle, pause, reset, audio) */}
+      {/* Minimal utility bar */}
       <div
         onPointerDown={stopCanvasPointer}
-        className="fixed top-3 right-3 z-20 flex items-center gap-1.5 rounded-lg border border-slate-700/70 bg-slate-950/75 p-1 backdrop-blur-sm"
+        className="fixed top-3 right-3 z-20 flex items-center gap-1 rounded-lg border border-slate-700/70 bg-slate-950/75 p-1 backdrop-blur-sm"
       >
+        {isIntroPhase && (
+          <button
+            type="button"
+            onClick={() => engineRef.current?.skipIntroAndPlay()}
+            title="Saltar presentación"
+            className="flex h-9 items-center gap-1 rounded-md px-2.5 text-xs font-medium text-amber-300 transition-colors hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <SkipForward className="h-3.5 w-3.5" />
+            <span>Saltar</span>
+          </button>
+        )}
+
         <button
           type="button"
           onClick={() => setDebugVisible((v) => !v)}
@@ -135,21 +246,23 @@ export default function App() {
           <span>Debug</span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => engineRef.current?.togglePause()}
-          title={debug.paused ? 'Reanudar' : 'Pausar'}
-          aria-label={debug.paused ? 'Reanudar' : 'Pausar'}
-          className="flex h-9 w-9 items-center justify-center rounded-md text-slate-300 transition-colors hover:bg-slate-800 hover:text-white cursor-pointer"
-        >
-          {debug.paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
-        </button>
+        {!isIntroPhase && (
+          <button
+            type="button"
+            onClick={() => engineRef.current?.togglePause()}
+            title={debug.paused ? 'Reanudar' : 'Pausar'}
+            aria-label={debug.paused ? 'Reanudar' : 'Pausar'}
+            className="flex h-9 w-9 items-center justify-center rounded-md text-slate-300 transition-colors hover:bg-slate-800 hover:text-white cursor-pointer"
+          >
+            {debug.paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+          </button>
+        )}
 
         <button
           type="button"
-          onClick={() => engineRef.current?.reset()}
-          title="Reiniciar"
-          aria-label="Reiniciar"
+          onClick={() => engineRef.current?.resetToGameplay()}
+          title="Reiniciar carrera"
+          aria-label="Reiniciar carrera"
           className="flex h-9 w-9 items-center justify-center rounded-md text-slate-300 transition-colors hover:bg-slate-800 hover:text-white cursor-pointer"
         >
           <RotateCcw className="h-4 w-4" />
